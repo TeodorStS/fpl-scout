@@ -28,12 +28,24 @@ class ElementDtoTest {
     void ignoresUnknownFields(){
 
         String json = """
-        {"id":1,"brand_new_field":"surprise"}
+        {"id":1,"code":100,"team":1,"element_type":3,"now_cost":50,"brand_new_field":"surprise"}
         """;
 
         JsonMapper strict = JsonMapper.builder().enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
         ElementDto player = strict.readValue(json,ElementDto.class);
 
         assertThat(player.id()).isEqualTo(1);
+    }
+
+    @Test
+    void keepsNullChanceOfPlayingAsNull() {
+        String json = """
+        {"id":1,"code":100,"team":1,"element_type":3,"now_cost":50,"chance_of_playing_next_round":null}
+        """;
+
+        JsonMapper mapper = JsonMapper.builder().build();
+        ElementDto player = mapper.readValue(json, ElementDto.class);
+
+        assertThat(player.chanceOfPlayingNextRound()).isNull();
     }
 }
