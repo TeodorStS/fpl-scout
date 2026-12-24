@@ -12,9 +12,12 @@ import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import ie.teodor.fplscout.fplclient.FplClientException;
+
 /**
  * Decides when to collect: once at start-up, then every hour from 09:00 UTC to the end of the UTC
  * day. The archive fetches only what today is missing, so the later runs normally don't call FPL.
+ * Match stats call it only when a gameweek has been completed or a total is wrong.
  * Exists only when {@code fplscout.archive.enabled=true}.
  */
 @Component
@@ -27,11 +30,14 @@ public class DataCollector {
 
     private final RawArchiveJob archive;
     private final ReferenceSync referenceSync;
+    private final MatchStatSync matchStatSync;
     private final Clock clock;
 
-    public DataCollector(RawArchiveJob archive, ReferenceSync referenceSync, Clock clock) {
+    public DataCollector(RawArchiveJob archive, ReferenceSync referenceSync,
+            MatchStatSync matchStatSync, Clock clock) {
         this.archive = archive;
         this.referenceSync = referenceSync;
+        this.matchStatSync = matchStatSync;
         this.clock = clock;
     }
 
@@ -47,12 +53,13 @@ public class DataCollector {
         }
         // Always, even when nothing was fetched: it repairs an interrupted sync and applies new suppressions.
         attempt("Reference sync", referenceSync::run);
+        attempt("Match stats", matchStatSync::run);
     }
 
     private static void attempt(String step, Runnable work) {
         try {
             work.run();
-        } catch (ReferenceDataException e) {
+        } catch (ReferenceDataException | FplClientException e) {
             log.error("{} failed: {}", step, e.getMessage());
         } catch (RuntimeException e) {
             // Unexpected: log the type only, since a message could quote FPL's data.

@@ -75,6 +75,6 @@ class ReferenceMapperTest {
     }
 
     private static ElementDto player(int id, int team, int elementType) {
-        return new ElementDto(id, 1000 + id, "Someone", team, elementType, 50, "a", null, "0.0", "0.00");
+        return new ElementDto(id, 1000 + id, "Someone", team, elementType, 50, 0, "a", null, "0.0", "0.00");
     }
 }

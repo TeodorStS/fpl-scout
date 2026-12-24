@@ -12,13 +12,8 @@ public enum FplEndpoint {
         this.id = id;
     }
 
-    /** The name stored in {@code raw_responses.endpoint}. */
+    /** The path below the API base URL, and the name stored in {@code raw_responses.endpoint}. */
     public String id() {
         return id;
-    }
-
-    /** The path below the API base URL. FPL redirects when the trailing slash is missing. */
-    String path() {
-        return "/" + id + "/";
     }
 }
