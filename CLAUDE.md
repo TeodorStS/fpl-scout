@@ -10,7 +10,9 @@
 - Write tests alongside the code. A milestone is done only when `.\mvnw.cmd test` passes.
 - Tag Testcontainers tests `integration`.
 - After each milestone, write docs/notes/milestone-N.md explaining in plain language what each new class does and why, so I can explain it in an interview.
-- Don't push to git. Stop after each milestone so I can review the diff, commit and push.
+- For all web interface code (HTML, CSS, browser JavaScript, React), check Google's Modern Web Guidance plugin (skill `modern-web-guidance`) first and follow it. If it isn't installed, tell me before writing any.
+- From milestone 3 on, each milestone is one pull request on its own branch. Never push to main and never merge: I review and merge. Milestone 2 is the last one I commit and push myself.
+- Commits and pull requests carry only my name: no co-author lines, no generated-by footers and no session links.
 
 ## Compliance (design doc section 12)
 - Strip `news` before anything is stored; never store, log or serve `news` or `photo`.

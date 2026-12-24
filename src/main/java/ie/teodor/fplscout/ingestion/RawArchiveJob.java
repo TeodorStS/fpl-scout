@@ -100,7 +100,7 @@ public class RawArchiveJob {
                     .map(EventDto::id)
                     .findFirst()
                     .orElse(null);
-            return new Label(seasonResolver.resolve(bootstrap), gameweek);
+            return new Label(seasonResolver.resolve(bootstrap).id(), gameweek);
         } catch (RuntimeException e) {
             log.warn("Could not read the season from bootstrap-static: {}", e.getClass().getSimpleName());
             return null;

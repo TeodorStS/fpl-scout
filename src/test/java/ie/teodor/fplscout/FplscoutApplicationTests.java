@@ -9,7 +9,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
 
-import ie.teodor.fplscout.ingestion.RawArchiveScheduler;
+import ie.teodor.fplscout.ingestion.DataCollector;
 
 @Tag("integration")
 @SpringBootTest
@@ -20,7 +20,7 @@ class FplscoutApplicationTests {
     ApplicationContext context;
 
     @Test
-    void startsWithTheDailyArchiveSwitchedOff() {
-        assertThat(context.getBeansOfType(RawArchiveScheduler.class)).isEmpty();
+    void startsWithCollectingSwitchedOff() {
+        assertThat(context.getBeansOfType(DataCollector.class)).isEmpty();
     }
 }

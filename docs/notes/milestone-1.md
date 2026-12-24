@@ -3,10 +3,10 @@
 Once a day the app downloads two FPL responses (`bootstrap-static` and `fixtures`), removes injury text and photo references, compresses them and stores them in MongoDB. Nothing uses the data yet. The point is to start collecting now, because old copies can't be fetched later.
 
 ```text
-RawArchiveScheduler -> RawArchiveJob -> HttpFplClient      download
-                                     -> RawBodySanitiser   remove banned fields
-                                     -> SeasonResolver     label with the season
-                                     -> RawResponseRepository -> MongoDB
+DataCollector -> RawArchiveJob -> HttpFplClient      download
+                               -> RawBodySanitiser   remove banned fields
+                               -> SeasonResolver     label with the season
+                               -> RawResponseRepository -> MongoDB
 ```
 
 ## The classes
@@ -35,7 +35,7 @@ Two details worth knowing:
 | `RawBodySanitiser` | Removes `news`, `news_added`, `photo`, `scout_news_link` and `scout_risks` at any depth, and rejects anything that isn't a JSON object or array | Injury text is health data under GDPR (design doc section 12). It is removed before storage, so it never reaches the database |
 | `SeasonResolver` | Turns the gameweek 1 deadline into a name such as "2026-27" | The computer's clock can't tell which season FPL is serving in July. FPL's own data can |
 | `RawArchiveJob` | Does the daily work for both endpoints | See "How the job behaves" below |
-| `RawArchiveScheduler` | Starts the job at 09:00 UTC | Kept apart from the job so tests can run the job directly. It only exists when `fplscout.archive.enabled=true`, so a laptop never collects by accident |
+| `DataCollector` | Decides when the job runs. Milestone 2 replaced the original `RawArchiveScheduler` with it, see `milestone-2.md` | Kept apart from the job so tests can run the job directly. It only exists when `fplscout.archive.enabled=true`, so a laptop never collects by accident |
 
 ### `persistence` and `config`
 
@@ -121,15 +121,24 @@ FPL_CONTACT_EMAIL=<contact-email>
     depends_on:
       - mongo
     mem_limit: 384m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
     environment:
       MONGODB_URI: ${MONGODB_URI:?set it in .env}
       FPL_CONTACT_EMAIL: ${FPL_CONTACT_EMAIL:?set it in .env}
       FPLSCOUT_ARCHIVE_ENABLED: "true"
 ```
 
-It publishes no ports, because there is nothing to visit yet.
+It publishes no ports, because there is nothing to visit yet. `no-new-privileges` and `cap_drop: ALL` take away system rights the app never needs, so a break-in could do less. The log limits stop the log files from slowly filling the disk.
 
-Measured on a laptop, the app uses about 157 MB when idle. Java's heap is capped at half the limit, 192 MB, and processing a full-size `bootstrap-static` worked with a 32 MB heap, so 384 MB leaves room.
+Measured on a laptop with a made-up 700-player response, the container peaked at about 249 MB while fetching, storing and syncing, and used 219 MB afterwards. Java's heap is capped at half the limit, so 384 MB leaves room.
 
 **4. Build and start it.** Use the same two commands after every push. `--no-cache` makes Docker fetch the code again instead of reusing an old build.
 
@@ -138,7 +147,7 @@ docker compose build --no-cache app
 docker compose up -d app
 ```
 
-**5. Check that a capture landed.** The first one happens at the next 09:00 UTC, not at start-up. If the app is down at 09:00, that day is missed.
+**5. Check that a capture landed.** If the app starts after 09:00 UTC and today's copy is missing, it fetches it straight away. Otherwise the first capture happens at 09:00 UTC. It tries again every hour until midnight UTC, so a day is only missed if the app is down, or FPL fails, for all of that time.
 
 ```bash
 docker logs fplscout-app | grep archived
