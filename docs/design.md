@@ -91,7 +91,9 @@ public interface ScoutModel {
 - **Polite client.** Roughly one request per second for bulk calls, a real `User-Agent`, retry with backoff on 429 and 503. `bootstrap-static` is served with a 5-minute max-age, so polling faster is pointless.
 - **Precompute, then cache.** One scout run per gameweek, held in a Caffeine cache keyed by season, gameweek and model version. Filters are applied to the cached list.
 
-For weekly stats use `event/{gw}/live/`: one call covers every player. Keep `element-summary` for the one-off backfill, where you need about 800 calls.
+For weekly stats use `event/{gw}/live/`: one call covers every player. Keep `element-summary` for the one-off backfill, where you need about 700 calls, and for the cases below.
+
+The live call adds a player's matches together, so in a double gameweek it can't say what happened in which match. Players whose club played twice are therefore fetched from `element-summary`, about 35 calls per club. The live call has no price or ownership either, so from then on those come from `gameweek_snapshots`. The live bodies are archived in `raw_responses` as `event-live-{gw}`. The backfill responses are not, because the same history can be fetched again until the season ends.
 
 ## 2. MongoDB schema
 
@@ -103,7 +105,8 @@ Every document carries `season` (for example "2026-27"), and players and teams a
 | `players` | player per season | `season`, `code`, `fplId`, `webName`, `teamCode`, `position` | unique `{season, code}`; `{season, fplId}` |
 | `teams` | team per season | `season`, `code`, `fplId`, `name`, `shortName` | unique `{season, code}` |
 | `fixtures` | fixture | `season`, `fplId`, `gameweek` (null if postponed), `kickoff`, `homeTeamCode`, `awayTeamCode`, `homeDifficulty`, `awayDifficulty`, `finished`, scores | unique `{season, fplId}`; `{season, gameweek}` |
-| `player_match_stats` | player per **fixture** | `season`, `playerCode`, `fixtureId`, `gameweek`, `opponentCode`, `wasHome`, `minutes`, `started`, `goals`, `assists`, `xG`, `xA`, `xGC`, `cleanSheet`, `defensiveContribution`, `bonus`, `totalPoints` | unique `{season, playerCode, fixtureId}`; `{season, gameweek}` |
+| `player_match_stats` | player per **fixture** | `season`, `playerCode`, `fixtureId`, `gameweek`, `teamCode` (his club in that match), `opponentCode`, `wasHome`, `minutes`, `started`, `goals`, `assists`, `xG`, `xA`, `xGC`, `cleanSheet`, `defensiveContribution`, `bonus`, `totalPoints` | unique `{season, playerCode, fixtureId}`; `{season, gameweek}` |
+| `match_stats_progress` | season | `_id` ("2026-27"), `backfillGameweeks`, `backfillDone`, `loadedGameweeks`, `totalsCheckedOn` | `_id` |
 | `gameweek_snapshots` | player per gameweek | `season`, `gameweek`, `playerCode`, `capturedAt`, `deadline`, `priceTenths`, `ownershipPct`, `status`, `chanceOfPlaying`, `transfersInEvent`, `transfersOutEvent`, `costChangeEvent`, `schemaVersion` | unique `{season, gameweek, playerCode}`; `{season, gameweek, position, priceTenths}` |
 | `scout_runs` | gameweek per model version | `season`, `gameweek`, `modelVersion`, `generatedAt`, `horizon`, `picks[]` (score, components, reason) | unique `{season, gameweek, modelVersion}` |
 | `raw_responses` | API call | `endpoint`, `season`, `gameweek`, `fetchedAt`, `sha256`, `bodyGzip` | `{endpoint, fetchedAt}` |
@@ -121,7 +124,7 @@ Every document carries `season` (for example "2026-27"), and players and teams a
 
 1. A daily job asks: is there a deadline in the next 24 hours with no snapshot yet? If so, schedule a capture about one hour before it.
 2. The capture fetches `bootstrap-static` and `fixtures`, stores the raw bodies, then upserts one `gameweek_snapshots` document per player.
-3. A second job runs after the gameweek and writes `player_match_stats` only once fixtures are `finished`, not merely `finished_provisional`. Bonus points are not final until then. In 2026/27 scores are finalised at 09:00 UK time the day after the last match.
+3. A second job runs after the gameweek and writes `player_match_stats` only once fixtures are `finished`, not merely `finished_provisional`, and the gameweek is `data_checked`. Bonus points are not final until then. In 2026/27 scores are finalised at 09:00 UK time the day after the last match.
 4. Both jobs upsert on the unique key, so a retry or a manual re-run changes nothing.
 
 A missed pre-deadline snapshot is the one thing you cannot repair, so log every run in `ingestion_runs` and alert yourself on failure.
@@ -320,8 +323,8 @@ Nine weekend milestones, ordered so data collection starts in weekend 1 and the 
 | # | Milestone | Done when | Test to write |
 | --- | --- | --- | --- |
 | 1 | **Client and raw archive.** `FplClient`, DTO records, a daily job that gzips `bootstrap-static` and `fixtures` into `raw_responses`. Deploy it. | raw bodies land in Mongo every day on the server | Parse a saved real response from `src/test/resources`; add an unknown field to the JSON and assert parsing still succeeds. With a mock web server, a 503 then a 200 results in one successful fetch. |
-| 2 | **Reference data and season resolver.** Players, teams, fixtures upserted under a derived season. GitHub Actions running all tests on every push and pull request. | re-running the sync changes nothing | Testcontainers Mongo: run the sync twice, document counts are equal. Feed a bootstrap with a later gameweek 1 deadline and assert a new season is created and the old one is untouched. |
-| 3 | **Match stats.** One-off backfill via `element-summary` (rate limited), then weekly via `event/{gw}/live/`. | every finished fixture has rows | A double-gameweek fixture file yields two rows for one player in one gameweek. Reconciliation: for sampled players, the sum of match points equals `total_points` in bootstrap. |
+| 2 | **Reference data and season resolver.** Players, teams, fixtures upserted under a derived season. GitHub Actions running all tests on every pull request and on `main`. | re-running the sync changes nothing | Testcontainers Mongo: run the sync twice, document counts are equal. Feed a bootstrap with a later gameweek 1 deadline and assert a new season is created and the old one is untouched. |
+| 3 | **Match stats.** One-off backfill via `element-summary` (rate limited), then weekly via `event/{gw}/live/`, with `element-summary` for clubs that played twice. | every finished fixture has rows | A double-gameweek fixture file yields two rows for one player in one gameweek. Reconciliation: for sampled players, the sum of match points equals `total_points` in bootstrap. |
 | 4 | **Pre-deadline snapshot and scheduler.** Deadline-driven capture, `ingestion_runs` log, failure alert. | a snapshot exists before each deadline with no manual step | Inject a fake `Clock`: the job fires once before a deadline, a second trigger is a no-op, and provisional fixtures are not ingested as final. |
 | 5 | **Signals and normaliser.** Pure Java, behind `GameweekView`. | each signal has unit tests with hand-worked numbers | A player with one 20-minute match and a huge xG ranks below a steady starter after shrinkage. Z-scores within a position average about zero. A signal with too little data returns empty, not zero. |
 | 6 | **Model v1, reasons, scout endpoint.** `ScoutModel`, `ReasonBuilder`, `scout_runs`, `GET /scout`. | curl returns ranked picks with reasons | MockMvc: `maxPrice=6.0` never returns a pricier player; `differential=true` respects the threshold; a bad `position` gives 400. Golden file: a fixed fake view produces a known ranking and the top driver appears in the reason. |
@@ -523,7 +526,7 @@ The algorithm needs three new collections and more fields in two existing ones. 
 
 | Collection | Status | Fields the algorithm needs | Used by | Can it be backfilled? |
 | --- | --- | --- | --- | --- |
-| `player_match_stats` | extend | minutes, started, goals, assists, xG, xA, xGC, goals conceded, clean sheet, saves, bonus, bps, yellow, red, defensive contribution (an action count: confirmed on a live response, threshold 10 for defenders, 12 for midfielders and forwards), clearances-blocks-interceptions, tackles, recoveries, total points, price and ownership at the match, home flag, opponent, kickoff | stages 2, 3, 4 | Yes for this season, from `element-summary`. Verify each field name on your saved sample |
+| `player_match_stats` | extend | minutes, started, goals, assists, xG, xA, xGC, goals conceded, clean sheet, saves, bonus, bps, yellow, red, defensive contribution (an action count: confirmed on a live response, threshold 10 for defenders, 12 for midfielders and forwards), clearances-blocks-interceptions, tackles, recoveries, total points, price and ownership at the match (backfilled gameweeks only), home flag, opponent, kickoff | stages 2, 3, 4 | Yes for this season, from `element-summary`. Verify each field name on your saved sample |
 | `gameweek_snapshots` | extend | status, chance of playing this round and next round, price, ownership, transfers in and out for the event, price change, penalty and set-piece order, FPL's own next-gameweek projection | stage 2, flags, baselines | **No.** Only what you capture exists |
 | `daily_status` | new | per player per day: status, chance of playing, price | stage 2 `eligible` logic, price history | **No.** Cheapest fix: keep the daily raw `bootstrap-static` and derive this later |
 | `fixture_snapshots` | new, or a field on snapshots | the fixture list as known before each deadline (which gameweek each fixture sat in) | honest backtests of doubles and blanks | **No** |

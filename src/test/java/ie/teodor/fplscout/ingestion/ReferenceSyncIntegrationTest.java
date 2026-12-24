@@ -5,6 +5,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.Mockito.mock;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -12,11 +13,15 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.stream.Stream;
 
+import org.bson.Document;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
@@ -38,6 +43,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 /** The sync and the collector against a real MongoDB in Docker, with a fake FPL client. */
 @Tag("integration")
+@ExtendWith(OutputCaptureExtension.class)
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 class ReferenceSyncIntegrationTest {
@@ -125,6 +131,19 @@ class ReferenceSyncIntegrationTest {
     }
 
     @Test
+    void doesNotTrustTheSeasonStoredWithOldFixtures() {
+        // FPL switched bootstrap to the new season first, so that day's old fixtures got the new label.
+        bootstrap = (ObjectNode) json.readTree(aYearLater(bootstrap));
+        store(FplEndpoint.BOOTSTRAP, "2027-07-20", "2027-28", bootstrap);
+        store(FplEndpoint.FIXTURES, "2027-07-20", "2027-28", fixtures);
+
+        sync.run();
+
+        assertThat(all(PlayerDocument.class)).hasSize(5);
+        assertThat(all(FixtureDocument.class)).isEmpty();
+    }
+
+    @Test
     void usesFixturesStoredWithoutASeason() {
         store(FplEndpoint.BOOTSTRAP, "2026-11-11", "2026-27", bootstrap);
         store(FplEndpoint.FIXTURES, "2026-11-12", null, fixtures);
@@ -187,6 +206,19 @@ class ReferenceSyncIntegrationTest {
         sync.run();
 
         assertThat(all(PlayerDocument.class)).hasSize(4).noneMatch(player -> player.code() == CHERKI);
+    }
+
+    @Test
+    void aMistypedSuppressionIsReportedAndDoesNotHoldUpTheOthers(CapturedOutput output) {
+        mongo.getCollection("suppressed_players").insertMany(List.of(
+                new Document("_id", "abc"), new Document("_id", (double) CHERKI), new Document("_id", (long) SAKA)));
+        storeBoth("2026-11-12", "2026-27");
+
+        sync.run();
+
+        assertThat(all(PlayerDocument.class)).hasSize(3)
+                .noneMatch(player -> player.code() == CHERKI || player.code() == SAKA);
+        assertThat(output).contains("suppressed_players has an entry whose _id is not a whole number");
     }
 
     @Test
@@ -278,7 +310,7 @@ class ReferenceSyncIntegrationTest {
     private void collectAt(String instant) {
         Clock clock = Clock.fixed(Instant.parse(instant), ZoneOffset.UTC);
         RawArchiveJob archive = new RawArchiveJob(client, sanitiser, seasonResolver, rawResponses, json, clock);
-        new DataCollector(archive, sync, clock).collect();
+        new DataCollector(archive, sync, mock(), clock).collect();
     }
 
     private void serve(FplEndpoint endpoint, JsonNode body) {
