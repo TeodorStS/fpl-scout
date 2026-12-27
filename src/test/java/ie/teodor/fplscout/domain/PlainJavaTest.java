@@ -10,7 +10,7 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 
-/** The data types and the scoring model must not depend on any framework, on the database or on FPL's JSON. */
+/** The data types, the scoring model and its backtest must not depend on any framework, on the database or on FPL's JSON. */
 class PlainJavaTest {
 
     private static final Path ROOT = Path.of("src/main/java/ie/teodor/fplscout");
@@ -23,6 +23,11 @@ class PlainJavaTest {
     @Test
     void theModelUsesNothingButTheJdkAndTheDomain() throws IOException {
         assertUsesOnly("scoring", "(domain|scoring)");
+    }
+
+    @Test
+    void theBacktestUsesNothingButTheJdkTheDomainAndTheModel() throws IOException {
+        assertUsesOnly("backtest", "(domain|scoring|backtest)");
     }
 
     private static void assertUsesOnly(String folder, String allowed) throws IOException {

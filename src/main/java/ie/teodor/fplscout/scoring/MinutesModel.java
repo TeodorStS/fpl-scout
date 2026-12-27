@@ -31,7 +31,8 @@ public class MinutesModel {
                 view.players().stream().collect(Collectors.groupingBy(PlayerSnapshot::position));
         for (Position position : Position.values()) {
             averages.put(position, Habits.of(byPosition.getOrDefault(position, List.of()).stream()
-                    .flatMap(player -> view.matchesOf(player.playerCode()).stream()).toList()));
+                    .flatMap(player -> view.matchesOf(player.playerCode()).stream())
+                    .filter(match -> match.season().equals(view.season())).toList()));
         }
     }
 
@@ -71,12 +72,17 @@ public class MinutesModel {
         return 1 - (1 - now) * Math.pow(parameters.doubtFade(), gameweeksAway);
     }
 
-    /** The matches that say something about the player's place in the team, newest first. */
+    /**
+     * The matches that say something about the player's place in the team, newest first. Only from this season,
+     * because a summer changes who starts.
+     */
     public List<PlayerMatchStat> consideredMatches(PlayerSnapshot player) {
+        // The number of a gameweek comes back every season, so both sides must be from this one.
         Set<Integer> absentIn = view.earlierSnapshotsOf(player.playerCode()).stream()
-                .filter(snapshot -> chance(snapshot) < DOUBTFUL)
+                .filter(snapshot -> snapshot.season().equals(view.season()) && chance(snapshot) < DOUBTFUL)
                 .map(PlayerSnapshot::gameweek).collect(Collectors.toSet());
         return view.matchesOf(player.playerCode()).stream()
+                .filter(match -> match.season().equals(view.season()))
                 .filter(match -> match.minutes() > 0 || !absentIn.contains(match.gameweek())).toList();
     }
 

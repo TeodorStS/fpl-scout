@@ -75,6 +75,8 @@ public class ScoutJob {
         store.insertFinal(run, model.predictions(players, run.generatedAt()));
         if (run.late()) {
             log.warn("The final list of gameweek {} was made after the deadline, so it does not count", run.gameweek());
+            return new JobResult(Map.of("players", run.picks().size()),
+                    "late final list of gameweek " + run.gameweek());
         }
         return done(run);
     }

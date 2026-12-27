@@ -31,7 +31,7 @@ public class RateModel {
             Totals own = new Totals();
             for (PlayerMatchStat match : view.matchesOf(player.playerCode())) {
                 double daysAgo = Duration.between(match.kickoff(), view.asOf()).toHours() / 24.0;
-                own.add(match, parameters.timeWeight(daysAgo));
+                own.add(match, parameters.weight(daysAgo, match.season().equals(view.season())));
             }
             totals.put(player.playerCode(), own);
         }

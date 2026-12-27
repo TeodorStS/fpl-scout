@@ -99,7 +99,7 @@ class ScoutApiIntegrationTest {
         assertThat(answer.get("type").asString()).isEqualTo("FINAL");
         assertThat(answer.get("late").asBoolean()).isFalse();
         assertThat(answer.get("stale").asBoolean()).isFalse();
-        assertThat(answer.get("modelVersion").asString()).isEqualTo("v2.0");
+        assertThat(answer.get("modelVersion").asString()).isEqualTo(ModelParameters.DEFAULT.version());
         assertThat(answer.get("horizonFixtures").asInt()).isEqualTo(4);
         assertThat(answer.get("source").asString()).contains("Fantasy Premier League");
         assertThat(answer.get("disclaimer").asString()).contains("Not affiliated");
@@ -253,7 +253,7 @@ class ScoutApiIntegrationTest {
     }
 
     private static ScoutRun run(Type type, int gameweek, List<ScoredPlayer> picks) {
-        return new ScoutRun(VIEW.season(), gameweek, type, "v2.0", 4, VIEW.asOf(), DATA_AS_OF, DATA_AS_OF,
+        return new ScoutRun(VIEW.season(), gameweek, type, ModelParameters.DEFAULT.version(), 4, VIEW.asOf(), DATA_AS_OF, DATA_AS_OF,
                 List.copyOf(picks));
     }
 

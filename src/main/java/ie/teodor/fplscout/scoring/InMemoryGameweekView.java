@@ -1,5 +1,6 @@
 package ie.teodor.fplscout.scoring;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
@@ -17,6 +18,9 @@ import ie.teodor.fplscout.domain.TeamMatchStat;
  * the deadline itself, so that whoever loads the data cannot get this wrong.
  */
 public class InMemoryGameweekView implements GameweekView {
+
+    /** Kickoff to the final whistle, with half-time and stoppages. */
+    private static final Duration MATCH_LENGTH = Duration.ofMinutes(150);
 
     private final FixtureSnapshot fixtures;
     private final ScoringRules rules;
@@ -93,7 +97,8 @@ public class InMemoryGameweekView implements GameweekView {
                 .limit(count).toList();
     }
 
+    /** A match still being played at the deadline is not over: its result was not known yet. */
     private boolean isOver(Instant kickoff) {
-        return kickoff.isBefore(asOf());
+        return !kickoff.plus(MATCH_LENGTH).isAfter(asOf());
     }
 }

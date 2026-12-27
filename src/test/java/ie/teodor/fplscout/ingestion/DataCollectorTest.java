@@ -149,6 +149,16 @@ class DataCollectorTest {
     }
 
     @Test
+    void aLateFinalListRaisesAnAlert() {
+        when(scoutJob.finalList()).thenReturn(new JobResult(Map.of("players", 5), "late final list of gameweek 18"));
+
+        collectorAt("2026-11-12T10:00:00Z").collect();
+
+        verify(alerts).fail("A final list is late or missing");
+        verify(scoutJob).earlyList();
+    }
+
+    @Test
     void onlyRunsThatDidSomethingAreWrittenDown() {
         doThrow(new FplClientException("event/17/live failed: HTTP 404")).when(matchStatSync).run();
 
