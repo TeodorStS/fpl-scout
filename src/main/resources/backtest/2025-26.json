@@ -1,0 +1,494 @@
+{
+  "modelVersion" : "v2.1",
+  "tunedOn" : [ "2022-23", "2023-24", "2024-25" ],
+  "testSeason" : "2025-26",
+  "firstGameweek" : 6,
+  "lastGameweek" : 35,
+  "picks" : 5,
+  "horizon" : 4,
+  "methods" : [ {
+    "position" : "GKP",
+    "method" : "MODEL",
+    "pointsPerPick" : 13.733,
+    "hitRate" : 0.593,
+    "value" : 2.257,
+    "rankCorrelation" : 0.254,
+    "modelAdvantage" : null
+  }, {
+    "position" : "GKP",
+    "method" : "FORM",
+    "pointsPerPick" : 12.707,
+    "hitRate" : 0.54,
+    "value" : 1.207,
+    "rankCorrelation" : 0.15,
+    "modelAdvantage" : {
+      "mean" : 1.027,
+      "low" : -0.08,
+      "high" : 2.26
+    }
+  }, {
+    "position" : "GKP",
+    "method" : "POINTS_PER_GAME",
+    "pointsPerPick" : 12.233,
+    "hitRate" : 0.473,
+    "value" : 0.447,
+    "rankCorrelation" : 0.133,
+    "modelAdvantage" : {
+      "mean" : 1.5,
+      "low" : 0.587,
+      "high" : 2.493
+    }
+  }, {
+    "position" : "GKP",
+    "method" : "CROWD",
+    "pointsPerPick" : 13.44,
+    "hitRate" : 0.587,
+    "value" : 1.983,
+    "rankCorrelation" : 0.112,
+    "modelAdvantage" : {
+      "mean" : 0.293,
+      "low" : -0.753,
+      "high" : 1.387
+    }
+  }, {
+    "position" : "GKP",
+    "method" : "RANDOM_STARTER",
+    "pointsPerPick" : 11.703,
+    "hitRate" : 0.454,
+    "value" : 0.226,
+    "rankCorrelation" : null,
+    "modelAdvantage" : {
+      "mean" : 2.03,
+      "low" : 0.653,
+      "high" : 3.29
+    }
+  }, {
+    "position" : "DEF",
+    "method" : "MODEL",
+    "pointsPerPick" : 15.527,
+    "hitRate" : 0.587,
+    "value" : 4.03,
+    "rankCorrelation" : 0.332,
+    "modelAdvantage" : null
+  }, {
+    "position" : "DEF",
+    "method" : "FORM",
+    "pointsPerPick" : 13.42,
+    "hitRate" : 0.533,
+    "value" : 2.303,
+    "rankCorrelation" : 0.164,
+    "modelAdvantage" : {
+      "mean" : 2.107,
+      "low" : 0.7,
+      "high" : 3.693
+    }
+  }, {
+    "position" : "DEF",
+    "method" : "POINTS_PER_GAME",
+    "pointsPerPick" : 14.013,
+    "hitRate" : 0.56,
+    "value" : 2.177,
+    "rankCorrelation" : 0.26,
+    "modelAdvantage" : {
+      "mean" : 1.513,
+      "low" : 0.247,
+      "high" : 2.9
+    }
+  }, {
+    "position" : "DEF",
+    "method" : "CROWD",
+    "pointsPerPick" : 14.8,
+    "hitRate" : 0.593,
+    "value" : 3.317,
+    "rankCorrelation" : 0.14,
+    "modelAdvantage" : {
+      "mean" : 0.727,
+      "low" : -0.827,
+      "high" : 2.46
+    }
+  }, {
+    "position" : "DEF",
+    "method" : "RANDOM_STARTER",
+    "pointsPerPick" : 11.98,
+    "hitRate" : 0.457,
+    "value" : 0.484,
+    "rankCorrelation" : null,
+    "modelAdvantage" : {
+      "mean" : 3.546,
+      "low" : 1.56,
+      "high" : 5.442
+    }
+  }, {
+    "position" : "MID",
+    "method" : "MODEL",
+    "pointsPerPick" : 16.227,
+    "hitRate" : 0.587,
+    "value" : 4.507,
+    "rankCorrelation" : 0.306,
+    "modelAdvantage" : null
+  }, {
+    "position" : "MID",
+    "method" : "FORM",
+    "pointsPerPick" : 14.407,
+    "hitRate" : 0.613,
+    "value" : 2.92,
+    "rankCorrelation" : 0.176,
+    "modelAdvantage" : {
+      "mean" : 1.82,
+      "low" : 0.6,
+      "high" : 2.967
+    }
+  }, {
+    "position" : "MID",
+    "method" : "POINTS_PER_GAME",
+    "pointsPerPick" : 15.54,
+    "hitRate" : 0.587,
+    "value" : 3.243,
+    "rankCorrelation" : 0.278,
+    "modelAdvantage" : {
+      "mean" : 0.687,
+      "low" : -1.3,
+      "high" : 2.6
+    }
+  }, {
+    "position" : "MID",
+    "method" : "CROWD",
+    "pointsPerPick" : 15.907,
+    "hitRate" : 0.64,
+    "value" : 3.53,
+    "rankCorrelation" : 0.135,
+    "modelAdvantage" : {
+      "mean" : 0.32,
+      "low" : -1.02,
+      "high" : 1.887
+    }
+  }, {
+    "position" : "MID",
+    "method" : "RANDOM_STARTER",
+    "pointsPerPick" : 12.725,
+    "hitRate" : 0.462,
+    "value" : 1.005,
+    "rankCorrelation" : null,
+    "modelAdvantage" : {
+      "mean" : 3.502,
+      "low" : 2.051,
+      "high" : 4.763
+    }
+  }, {
+    "position" : "FWD",
+    "method" : "MODEL",
+    "pointsPerPick" : 16.147,
+    "hitRate" : 0.547,
+    "value" : 3.807,
+    "rankCorrelation" : 0.287,
+    "modelAdvantage" : null
+  }, {
+    "position" : "FWD",
+    "method" : "FORM",
+    "pointsPerPick" : 15.4,
+    "hitRate" : 0.507,
+    "value" : 3.447,
+    "rankCorrelation" : 0.217,
+    "modelAdvantage" : {
+      "mean" : 0.747,
+      "low" : -0.5,
+      "high" : 2.027
+    }
+  }, {
+    "position" : "FWD",
+    "method" : "POINTS_PER_GAME",
+    "pointsPerPick" : 17.58,
+    "hitRate" : 0.62,
+    "value" : 5.107,
+    "rankCorrelation" : 0.297,
+    "modelAdvantage" : {
+      "mean" : -1.433,
+      "low" : -3.893,
+      "high" : 0.687
+    }
+  }, {
+    "position" : "FWD",
+    "method" : "CROWD",
+    "pointsPerPick" : 15.76,
+    "hitRate" : 0.56,
+    "value" : 3.733,
+    "rankCorrelation" : 0.13,
+    "modelAdvantage" : {
+      "mean" : 0.387,
+      "low" : -1.333,
+      "high" : 1.893
+    }
+  }, {
+    "position" : "FWD",
+    "method" : "RANDOM_STARTER",
+    "pointsPerPick" : 13.146,
+    "hitRate" : 0.441,
+    "value" : 0.806,
+    "rankCorrelation" : null,
+    "modelAdvantage" : {
+      "mean" : 3.001,
+      "low" : 0.801,
+      "high" : 5.202
+    }
+  }, {
+    "position" : "ALL",
+    "method" : "MODEL",
+    "pointsPerPick" : 15.408,
+    "hitRate" : 0.578,
+    "value" : 3.65,
+    "rankCorrelation" : 0.295,
+    "modelAdvantage" : null
+  }, {
+    "position" : "ALL",
+    "method" : "FORM",
+    "pointsPerPick" : 13.983,
+    "hitRate" : 0.548,
+    "value" : 2.469,
+    "rankCorrelation" : 0.177,
+    "modelAdvantage" : {
+      "mean" : 1.425,
+      "low" : 0.847,
+      "high" : 2.025
+    }
+  }, {
+    "position" : "ALL",
+    "method" : "POINTS_PER_GAME",
+    "pointsPerPick" : 14.842,
+    "hitRate" : 0.56,
+    "value" : 2.743,
+    "rankCorrelation" : 0.242,
+    "modelAdvantage" : {
+      "mean" : 0.567,
+      "low" : -0.262,
+      "high" : 1.422
+    }
+  }, {
+    "position" : "ALL",
+    "method" : "CROWD",
+    "pointsPerPick" : 14.977,
+    "hitRate" : 0.595,
+    "value" : 3.141,
+    "rankCorrelation" : 0.129,
+    "modelAdvantage" : {
+      "mean" : 0.432,
+      "low" : -0.11,
+      "high" : 0.978
+    }
+  }, {
+    "position" : "ALL",
+    "method" : "RANDOM_STARTER",
+    "pointsPerPick" : 12.389,
+    "hitRate" : 0.453,
+    "value" : 0.63,
+    "rankCorrelation" : null,
+    "modelAdvantage" : {
+      "mean" : 3.02,
+      "low" : 2.056,
+      "high" : 3.97
+    }
+  } ],
+  "accuracy" : [ {
+    "group" : "ALL",
+    "predictions" : 23344,
+    "modelRmse" : 1.954,
+    "lastFiveRmse" : 2.098,
+    "modelMae" : 0.995,
+    "lastFiveMae" : 1.042,
+    "modelBias" : -0.081
+  }, {
+    "group" : "GKP",
+    "predictions" : 2684,
+    "modelRmse" : 1.407,
+    "lastFiveRmse" : 1.527,
+    "modelMae" : 0.604,
+    "lastFiveMae" : 0.605,
+    "modelBias" : -0.009
+  }, {
+    "group" : "DEF",
+    "predictions" : 7657,
+    "modelRmse" : 2.118,
+    "lastFiveRmse" : 2.294,
+    "modelMae" : 1.138,
+    "lastFiveMae" : 1.222,
+    "modelBias" : -0.127
+  }, {
+    "group" : "MID",
+    "predictions" : 10432,
+    "modelRmse" : 1.911,
+    "lastFiveRmse" : 2.037,
+    "modelMae" : 0.964,
+    "lastFiveMae" : 1.003,
+    "modelBias" : -0.071
+  }, {
+    "group" : "FWD",
+    "predictions" : 2571,
+    "modelRmse" : 2.106,
+    "lastFiveRmse" : 2.24,
+    "modelMae" : 1.11,
+    "lastFiveMae" : 1.115,
+    "modelBias" : -0.059
+  }, {
+    "group" : "PLAYED_60_MINUTES",
+    "predictions" : 6137,
+    "modelRmse" : 3.467,
+    "lastFiveRmse" : 3.618,
+    "modelMae" : 2.383,
+    "lastFiveMae" : 2.639,
+    "modelBias" : -1.27
+  }, {
+    "group" : "DID_NOT_PLAY",
+    "predictions" : 14339,
+    "modelRmse" : 0.726,
+    "lastFiveRmse" : 0.886,
+    "modelMae" : 0.382,
+    "lastFiveMae" : 0.302,
+    "modelBias" : 0.382
+  }, {
+    "group" : "PLAYED_UP_TO_2_POINTS",
+    "predictions" : 5699,
+    "modelRmse" : 1.34,
+    "lastFiveRmse" : 2.006,
+    "modelMae" : 1.051,
+    "lastFiveMae" : 1.476,
+    "modelBias" : 0.709
+  }, {
+    "group" : "PLAYED_3_TO_4_POINTS",
+    "predictions" : 1322,
+    "modelRmse" : 1.569,
+    "lastFiveRmse" : 1.912,
+    "modelMae" : 1.244,
+    "lastFiveMae" : 1.563,
+    "modelBias" : -0.965
+  }, {
+    "group" : "PLAYED_5_OR_MORE_POINTS",
+    "predictions" : 1984,
+    "modelRmse" : 5.859,
+    "lastFiveRmse" : 5.666,
+    "modelMae" : 5.108,
+    "lastFiveMae" : 4.789,
+    "modelBias" : -5.105
+  } ],
+  "cleanSheets" : [ {
+    "from" : 0.0,
+    "predictions" : 9,
+    "predicted" : 0.09,
+    "happened" : 0.0
+  }, {
+    "from" : 0.1,
+    "predictions" : 155,
+    "predicted" : 0.167,
+    "happened" : 0.187
+  }, {
+    "from" : 0.2,
+    "predictions" : 236,
+    "predicted" : 0.247,
+    "happened" : 0.208
+  }, {
+    "from" : 0.3,
+    "predictions" : 154,
+    "predicted" : 0.342,
+    "happened" : 0.325
+  }, {
+    "from" : 0.4,
+    "predictions" : 40,
+    "predicted" : 0.432,
+    "happened" : 0.4
+  }, {
+    "from" : 0.5,
+    "predictions" : 6,
+    "predicted" : 0.528,
+    "happened" : 0.5
+  } ],
+  "starts" : [ {
+    "from" : 0.0,
+    "predictions" : 13143,
+    "predicted" : 0.037,
+    "happened" : 0.025
+  }, {
+    "from" : 0.1,
+    "predictions" : 1084,
+    "predicted" : 0.147,
+    "happened" : 0.165
+  }, {
+    "from" : 0.2,
+    "predictions" : 866,
+    "predicted" : 0.246,
+    "happened" : 0.254
+  }, {
+    "from" : 0.3,
+    "predictions" : 1054,
+    "predicted" : 0.343,
+    "happened" : 0.391
+  }, {
+    "from" : 0.4,
+    "predictions" : 834,
+    "predicted" : 0.454,
+    "happened" : 0.44
+  }, {
+    "from" : 0.5,
+    "predictions" : 747,
+    "predicted" : 0.549,
+    "happened" : 0.589
+  }, {
+    "from" : 0.6,
+    "predictions" : 1000,
+    "predicted" : 0.646,
+    "happened" : 0.641
+  }, {
+    "from" : 0.7,
+    "predictions" : 988,
+    "predicted" : 0.752,
+    "happened" : 0.803
+  }, {
+    "from" : 0.8,
+    "predictions" : 1384,
+    "predicted" : 0.858,
+    "happened" : 0.858
+  }, {
+    "from" : 0.9,
+    "predictions" : 2244,
+    "predicted" : 0.915,
+    "happened" : 0.89
+  } ],
+  "flags" : [ {
+    "flag" : "MINUTES_RISING",
+    "flagged" : 818,
+    "extraPoints" : {
+      "mean" : -1.1,
+      "low" : -1.774,
+      "high" : -0.366
+    }
+  }, {
+    "flag" : "UNDERLYING_AHEAD",
+    "flagged" : 911,
+    "extraPoints" : {
+      "mean" : -0.033,
+      "low" : -0.528,
+      "high" : 0.523
+    }
+  }, {
+    "flag" : "FORM_ABOVE_SEASON",
+    "flagged" : 591,
+    "extraPoints" : {
+      "mean" : -0.524,
+      "low" : -1.375,
+      "high" : 0.307
+    }
+  }, {
+    "flag" : "FIXTURE_SWING",
+    "flagged" : 116,
+    "extraPoints" : {
+      "mean" : 1.105,
+      "low" : -0.786,
+      "high" : 3.038
+    }
+  }, {
+    "flag" : "LOW_OWNED",
+    "flagged" : 5138,
+    "extraPoints" : {
+      "mean" : 0.083,
+      "low" : -0.91,
+      "high" : 1.151
+    }
+  } ]
+}

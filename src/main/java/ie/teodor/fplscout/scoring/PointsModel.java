@@ -27,7 +27,7 @@ public class PointsModel {
 
     /** Projects every player's next matches. */
     public List<PlayerProjection> project(GameweekView view, int matchCount) {
-        TeamRatings ratings = new TeamStrengthModel(parameters).fit(view.teamMatches(), view.asOf());
+        TeamRatings ratings = new TeamStrengthModel(parameters).fit(view.teamMatches(), view.season(), view.asOf());
         MinutesModel minutesModel = new MinutesModel(parameters, view);
         RateModel rateModel = new RateModel(parameters, view);
         double assistsPerGoal = assistsPerGoal(view);
@@ -73,16 +73,22 @@ public class PointsModel {
             MinutesEstimate time = minutes.get(i);
             double goals = goalScale * member.rates.xG() * time.minutes() / 90;
             double assists = assistScale * member.rates.xA() * time.minutes() / 90;
-            double points = points(rules, member.player.position(), time, member.rates, goals, assists,
-                    opponentGoals, opponentGoals / usualOpponentGoals);
+            double cleanSheet = Poisson.exactly(0, opponentGoals);
+            Position position = member.player.position();
+            double bonus = bonusPoints(position, time, member.rates, goals, assists, cleanSheet);
+            double points = parameters.corrected(position, time.plays(), points(rules, position, time,
+                    member.rates, goals, assists, opponentGoals, opponentGoals / usualOpponentGoals) + bonus);
             member.matches.add(new MatchProjection(match, difficulty, teamGoals, opponentGoals, fixture,
-                    Poisson.exactly(0, opponentGoals), time, goals, assists,
-                    defensivePoints(rules, member.player.position(), time, member.rates),
-                    bonusPoints(time, member.rates), points));
+                    cleanSheet, time, goals, assists,
+                    defensivePoints(rules, position, time, member.rates), bonus, points));
         }
     }
 
-    /** @param pressure how much more than usual the opponent is expected to create, which means more saves */
+    /**
+     * Everything except the bonus.
+     *
+     * @param pressure how much more than usual the opponent is expected to create, which means more saves
+     */
     static double points(ScoringRules rules, Position position, MinutesEstimate time, PlayerRates rates,
             double goals, double assists, double opponentGoals, double pressure) {
         double nineties = time.minutes() / 90;
@@ -97,7 +103,7 @@ public class PointsModel {
         double saves = rules.save() * rates.saves() * nineties * pressure / SAVES_PER_POINT;
         double cards = rules.yellowCard() * rates.yellowCards() * nineties;
         return appearance + attack + cleanSheet + conceded + saves
-                + defensivePoints(rules, position, time, rates) + cards + bonusPoints(time, rates);
+                + defensivePoints(rules, position, time, rates) + cards;
     }
 
     private static double defensivePoints(ScoringRules rules, Position position, MinutesEstimate time,
@@ -107,8 +113,12 @@ public class PointsModel {
                 * Poisson.atLeast(threshold, rates.defensiveActions() * time.minutesWhenPlaying() / 90);
     }
 
-    private static double bonusPoints(MinutesEstimate time, PlayerRates rates) {
-        return rates.bonus() * time.minutes() / 90;
+    /** From what usually earns a bonus, or from the player's own bonus so far while there are no weights. */
+    private double bonusPoints(Position position, MinutesEstimate time, PlayerRates rates, double goals,
+            double assists, double cleanSheet) {
+        BonusWeights weights = parameters.bonusWeights().get(position);
+        return weights == null ? rates.bonus() * time.minutes() / 90
+                : weights.bonus(time.minutes() / 90, goals, assists, cleanSheet * time.reaches60());
     }
 
     private static double assistsPerGoal(GameweekView view) {

@@ -71,7 +71,9 @@ public class DataCollector {
         // After the report, because the first run takes a quarter of an hour.
         jobs.run("Match stats", matchStatSync::run);
         // After the match stats, which the lists are made from.
-        jobs.run("Final list", scoutJob::finalList);
+        if (!jobs.run("Final list", scoutJob::finalList)) {
+            alerts.fail("A final list is late or missing");
+        }
         jobs.run("Early list", scoutJob::earlyList);
         jobs.run("Retention", retention::run);
     }

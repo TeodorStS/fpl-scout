@@ -14,6 +14,7 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 import ie.teodor.fplscout.domain.FixtureSnapshot.PlannedMatch;
+import ie.teodor.fplscout.backtest.Tuner;
 import ie.teodor.fplscout.domain.PlayerSnapshot;
 import ie.teodor.fplscout.domain.Position;
 
@@ -28,18 +29,18 @@ class PointsModelTest {
     @Test
     void addsUpAMidfielderAsByHand() {
         // Playing 0.9 + 0.8, goals 5 x 0.3, assists 3 x 0.2, clean sheet 1 x 0.8 x 0.3679,
-        // 12 actions with 7.111 expected: 2 x 0.9 x 0.0585, cards 0.2 x 0.8, bonus 0.5 x 0.8.
-        // 1.7 + 1.5 + 0.6 + 0.2943 + 0.1054 - 0.16 + 0.4
-        assertThat(points(Position.MID, 0.3, 0.2, 1.0)).isCloseTo(4.44, within(0.01));
+        // 12 actions with 7.111 expected: 2 x 0.9 x 0.0585, cards 0.2 x 0.8.
+        // 1.7 + 1.5 + 0.6 + 0.2943 + 0.1054 - 0.16
+        assertThat(points(Position.MID, 0.3, 0.2, 1.0)).isCloseTo(4.04, within(0.01));
     }
 
     @Test
     void addsUpADefenderAsByHand() {
         // Playing 1.7, goals 6 x 0.05, assists 3 x 0.1, clean sheet 4 x 0.8 x 0.2466,
         // conceding 0.9 x 0.3930 pairs from 1.2444 goals, 10 actions: 2 x 0.9 x 0.1809,
-        // cards 0.16, bonus 0.4.
-        // 1.7 + 0.3 + 0.3 + 0.7891 - 0.3537 + 0.3257 - 0.16 + 0.4
-        assertThat(points(Position.DEF, 0.05, 0.1, 1.4)).isCloseTo(3.30, within(0.01));
+        // cards 0.16.
+        // 1.7 + 0.3 + 0.3 + 0.7891 - 0.3537 + 0.3257 - 0.16
+        assertThat(points(Position.DEF, 0.05, 0.1, 1.4)).isCloseTo(2.90, within(0.01));
     }
 
     @Test
@@ -99,6 +100,36 @@ class PointsModelTest {
                 assertThat(match.points()).isFinite();
             });
         });
+    }
+
+    @Test
+    void bonusComesFromTheWeightsOrElseFromThePlayersOwnRate() {
+        ModelParameters own = Tuner.with(PARAMETERS, "bonusWeights", Map.of());
+        ModelParameters weighted = Tuner.with(PARAMETERS, "bonusWeights",
+                Map.of(Position.FWD, new BonusWeights(0.1, 1.5, 0.7, 0.2)));
+
+        MatchProjection forward = firstMatch(weighted, 109);
+        MinutesEstimate time = forward.minutes();
+        assertThat(forward.bonusPoints()).isCloseTo(0.1 * time.minutes() / 90 + 1.5 * forward.goals()
+                + 0.7 * forward.assists() + 0.2 * time.reaches60() * forward.cleanSheet(), within(1e-9));
+        assertThat(firstMatch(weighted, 105)).as("a midfielder has no weights here").isEqualTo(firstMatch(own, 105));
+    }
+
+    @Test
+    void aCorrectionMovesThePointsAndLeavesOthersAlone() {
+        ModelParameters none = Tuner.with(PARAMETERS, "corrections", Map.of());
+        ModelParameters corrected = Tuner.with(PARAMETERS, "corrections",
+                Map.of(Position.FWD, new Correction(0.5, 0.8)));
+
+        MatchProjection before = firstMatch(none, 109);
+        assertThat(firstMatch(corrected, 109).points())
+                .isCloseTo(0.5 * before.minutes().plays() + 0.8 * before.points(), within(1e-9));
+        assertThat(firstMatch(corrected, 105)).isEqualTo(firstMatch(none, 105));
+    }
+
+    private MatchProjection firstMatch(ModelParameters parameters, int code) {
+        return new PointsModel(parameters).project(season.view(), 1).stream()
+                .filter(player -> player.player().playerCode() == code).findFirst().orElseThrow().matches().get(0);
     }
 
     @Test

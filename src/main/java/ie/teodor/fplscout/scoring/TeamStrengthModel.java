@@ -26,8 +26,9 @@ public class TeamStrengthModel {
         this.parameters = parameters;
     }
 
-    public TeamRatings fit(List<TeamMatchStat> matches, Instant asOf) {
-        List<Observation> observations = matches.stream().map(match -> observe(match, asOf)).toList();
+    /** @param season the current one; matches of the season before count less */
+    public TeamRatings fit(List<TeamMatchStat> matches, String season, Instant asOf) {
+        List<Observation> observations = matches.stream().map(match -> observe(match, season, asOf)).toList();
         Map<Integer, Double> attack = new HashMap<>();
         Map<Integer, Double> defence = new HashMap<>();
         // Sorted, so that adding up gives the same rounding every time.
@@ -54,14 +55,14 @@ public class TeamStrengthModel {
         return new TeamRatings(average, homeFactor, attack, defence);
     }
 
-    private Observation observe(TeamMatchStat match, Instant asOf) {
+    private Observation observe(TeamMatchStat match, String season, Instant asOf) {
         // Without every player's xG the sum is too low, so only the goals can be used.
         double created = match.complete()
                 ? parameters.xgShare() * match.xGFor() + (1 - parameters.xgShare()) * match.goalsFor()
                 : match.goalsFor();
         double daysAgo = Duration.between(match.kickoff(), asOf).toHours() / 24.0;
         return new Observation(match.teamCode(), match.opponentCode(), match.wasHome(), created,
-                parameters.timeWeight(daysAgo));
+                parameters.weight(daysAgo, match.season().equals(season)));
     }
 
     /** One round for all attacks or all defences. Returns the largest change. */

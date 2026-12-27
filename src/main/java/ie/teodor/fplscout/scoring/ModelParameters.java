@@ -1,11 +1,17 @@
 package ie.teodor.fplscout.scoring;
 
+import java.util.List;
+import java.util.Map;
+
+import ie.teodor.fplscout.domain.Position;
+
 /**
- * Every number of the model that is a choice and not a rule of the game. The defaults are starting
- * values: milestone 7 tunes them on past seasons. A changed value needs a new version.
+ * Every number of the model that is a choice and not a rule of the game. The defaults were
+ * tuned on past seasons with {@code backtest.Tuner}. A changed value needs a new version.
  *
  * @param xgShare             how much xG counts for team strength; goals get the rest
  * @param halfLifeDays        a match this old counts half as much as one today
+ * @param lastSeasonWeight    how much a match of the season before counts, on top of its age
  * @param teamPriorMatches    average matches added to every club, so few matches can't give extreme ratings
  * @param defaultTeamGoals    goals per club and match, used until there are enough matches
  * @param defaultHomeFactor   how many times more goals the home side is expected to score, used the same way
@@ -25,11 +31,15 @@ package ie.teodor.fplscout.scoring;
  * @param valueWeight         share of the value for the price
  * @param momentumWeight      share of the transfer momentum
  * @param clearDifference     goals by which a match must favour one side before it counts as easier or harder
+ * @param bonusWeights        what earns bonus points; a position without weights uses each player's own rate
+ * @param corrections         for positions that came out too high or too low; the others stay as they are
+ * @param tunedOn             the seasons that decided these values, so none of them can test the model
  */
 public record ModelParameters(
         String version,
         double xgShare,
         double halfLifeDays,
+        double lastSeasonWeight,
         double teamPriorMatches,
         double defaultTeamGoals,
         double defaultHomeFactor,
@@ -48,14 +58,25 @@ public record ModelParameters(
         double projectionWeight,
         double valueWeight,
         double momentumWeight,
-        double clearDifference
+        double clearDifference,
+        Map<Position, BonusWeights> bonusWeights,
+        Map<Position, Correction> corrections,
+        List<String> tunedOn
 ) {
 
-    public static final ModelParameters DEFAULT = new ModelParameters("v2.0", 0.7, 90, 3, 1.4, 1.15, 20, 8, 0.8,
-            0.3, 2, 6, 5, 0.5, 0.03, 0.5, 3, 4, 0.70, 0.25, 0.05, 0.4);
+    public static final ModelParameters DEFAULT = new ModelParameters("v2.1", 1.0, 120, 1, 3, 1.4, 1.15, 20, 12, 0.7,
+            0.3, 2, 3, 5, 0.5, 0.03, 0.5, 3, 4, 0.70, 0.25, 0.05, 0.4, Map.of(),
+            Map.of(Position.GKP, new Correction(0.298, 0.806), Position.DEF, new Correction(-0.037, 0.906),
+                    Position.MID, new Correction(-0.414, 1.11), Position.FWD, new Correction(0.273, 0.916)),
+            List.of("2022-23", "2023-24", "2024-25"));
 
-    /** Between 0 and 1, for something that happened this many days ago. */
-    double timeWeight(double daysAgo) {
-        return Math.pow(0.5, daysAgo / halfLifeDays);
+    /** How much a match counts, between 0 and 1. */
+    double weight(double daysAgo, boolean thisSeason) {
+        return Math.pow(0.5, daysAgo / halfLifeDays) * (thisSeason ? 1 : lastSeasonWeight);
+    }
+
+    double corrected(Position position, double plays, double points) {
+        Correction correction = corrections.get(position);
+        return correction == null ? points : correction.apply(plays, points);
     }
 }

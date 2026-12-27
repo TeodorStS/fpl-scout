@@ -8,8 +8,10 @@ import static org.assertj.core.api.Assertions.within;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import ie.teodor.fplscout.domain.PlayerMatchStat;
 import ie.teodor.fplscout.domain.PlayerSnapshot;
 import ie.teodor.fplscout.domain.Position;
+import ie.teodor.fplscout.domain.SnapshotSource;
 
 class MinutesModelTest {
 
@@ -67,6 +69,31 @@ class MinutesModelTest {
 
         assertThat(model().whenFit(returning).starts()).isGreaterThan(0.93);
         assertThat(model().whenFit(dropped).starts()).isLessThan(0.5);
+    }
+
+    @Test
+    void lastSeasonNeitherExcusesNorCounts() {
+        PlayerSnapshot player = football.player(2, 1, Position.MID, 50);
+        football.played(player, 19, false, 0, 0, 0);
+        football.snapshots.add(new PlayerSnapshot("2025-26", 19, Football.deadlineOf(-30), Football.deadlineOf(-30),
+                SnapshotSource.DEADLINE, 2, 1, Position.MID, 50, 9, "i", null, 0, 0, 0, 0, null, null, null, null, 1));
+        football.playerMatches.add(new PlayerMatchStat("2025-26", 2, 5, 18, Football.deadlineOf(-30), 1, 99, true, 90,
+                true, 0, 0, 0, 0, 0, false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, null, null));
+
+        assertThat(model().consideredMatches(player)).singleElement()
+                .satisfies(match -> assertThat(match.season()).isEqualTo(Football.SEASON));
+    }
+
+    @Test
+    void aMatchStillBeingPlayedAtTheDeadlineIsNotKnownYet() {
+        PlayerSnapshot player = football.player(2, 1, Position.MID, 50);
+        for (int minutesBefore : new int[]{60, 149, 150}) {
+            football.playerMatches.add(new PlayerMatchStat(Football.SEASON, 2, minutesBefore, 19,
+                    Football.DEADLINE.minusSeconds(60L * minutesBefore), 1, 99, true, 90, true, 0, 0, 0, 0, 0, false, 0,
+                    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, null, null));
+        }
+
+        assertThat(model().consideredMatches(player)).extracting(PlayerMatchStat::fixtureId).containsExactly(150);
     }
 
     @Test

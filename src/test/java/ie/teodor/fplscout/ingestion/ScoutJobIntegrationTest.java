@@ -31,6 +31,7 @@ import ie.teodor.fplscout.persistence.ScoutRunStore;
 import ie.teodor.fplscout.persistence.SnapshotStore;
 import ie.teodor.fplscout.persistence.SuppressedPlayerDocument;
 import ie.teodor.fplscout.persistence.SuppressedPlayers;
+import ie.teodor.fplscout.scoring.ModelParameters;
 import ie.teodor.fplscout.scoring.Prediction;
 import ie.teodor.fplscout.scoring.ScoredPlayer;
 import ie.teodor.fplscout.scoring.ScoutRun;
@@ -145,7 +146,7 @@ class ScoutJobIntegrationTest {
 
         // Five players, also those without enough matches for the list, with four matches each.
         assertThat(predictions()).hasSize(20).allMatch(row -> row.gameweek() == 11
-                && row.generatedAt().equals(inTime) && row.modelVersion().equals("v2.0"));
+                && row.generatedAt().equals(inTime) && row.modelVersion().equals(ModelParameters.DEFAULT.version()));
         ScoredPlayer saka = store.latest().orElseThrow().picks().stream()
                 .filter(pick -> pick.playerCode() == SAKA).findFirst().orElseThrow();
         List<Prediction> rows = predictions().stream().filter(row -> row.playerCode() == SAKA).toList();
@@ -169,7 +170,8 @@ class ScoutJobIntegrationTest {
                 90, true, 5, 5, 6, 6, 0, true, 0, 0, 0, 0, 0, 0, 0, 3, 99, 0, 0, 0, 0, 0, 0, 0, 40, null, null),
                 "player_match_stats");
 
-        jobAt(deadline.plus(Duration.ofHours(5))).finalList();
+        assertThat(jobAt(deadline.plus(Duration.ofHours(5))).finalList().problem())
+                .isEqualTo("late final list of gameweek 11");
 
         assertThat(runs()).singleElement().satisfies(run -> {
             assertThat(run.late()).isTrue();

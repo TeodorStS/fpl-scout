@@ -2,6 +2,7 @@ package ie.teodor.fplscout.scoring;
 
 import static ie.teodor.fplscout.scoring.Football.DEADLINE;
 import static ie.teodor.fplscout.scoring.Football.PARAMETERS;
+import static ie.teodor.fplscout.scoring.Football.SEASON;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
@@ -14,6 +15,7 @@ import java.util.Random;
 
 import org.junit.jupiter.api.Test;
 
+import ie.teodor.fplscout.backtest.Tuner;
 import ie.teodor.fplscout.domain.TeamMatchStat;
 
 class TeamStrengthModelTest {
@@ -43,7 +45,7 @@ class TeamStrengthModelTest {
             }
         }
 
-        TeamRatings ratings = model.fit(matches, DEADLINE);
+        TeamRatings ratings = model.fit(matches, SEASON, DEADLINE);
 
         // Even ten seasons of scores hold some luck, so single clubs may be further off than all of them together.
         double error = 0;
@@ -71,7 +73,7 @@ class TeamStrengthModelTest {
             }
         }
 
-        TeamRatings ratings = model.fit(matches, DEADLINE);
+        TeamRatings ratings = model.fit(matches, SEASON, DEADLINE);
 
         assertThat(ratings.attack().values()).allSatisfy(rating -> assertThat(rating).isCloseTo(1, within(1e-6)));
         assertThat(ratings.defence().values()).allSatisfy(rating -> assertThat(rating).isCloseTo(1, within(1e-6)));
@@ -87,8 +89,8 @@ class TeamStrengthModelTest {
             add(matches, kickoff, 3, 4, 1, 1);
         }
 
-        assertThat(withHalfLife(30).fit(matches, DEADLINE).attack().get(1))
-                .isGreaterThan(withHalfLife(365).fit(matches, DEADLINE).attack().get(1) + 0.1);
+        assertThat(withHalfLife(30).fit(matches, SEASON, DEADLINE).attack().get(1))
+                .isGreaterThan(withHalfLife(365).fit(matches, SEASON, DEADLINE).attack().get(1) + 0.1);
     }
 
     @Test
@@ -111,7 +113,7 @@ class TeamStrengthModelTest {
 
     @Test
     void withoutMatchesEveryClubIsAverage() {
-        TeamRatings ratings = model.fit(List.of(), DEADLINE);
+        TeamRatings ratings = model.fit(List.of(), SEASON, DEADLINE);
 
         assertThat(ratings.expectedGoals(1, 2, false)).isEqualTo(1.4);
         assertThat(ratings.expectedGoals(1, 2, true)).isCloseTo(1.61, within(1e-9));
@@ -122,7 +124,7 @@ class TeamStrengthModelTest {
         List<TeamMatchStat> matches = new ArrayList<>();
         add(matches, DEADLINE.minus(Duration.ofDays(3)), 1, 2, 7, 0);
 
-        assertThat(model.fit(matches, DEADLINE).attack().get(1)).isBetween(1.1, 2.0);
+        assertThat(model.fit(matches, SEASON, DEADLINE).attack().get(1)).isBetween(1.1, 2.0);
     }
 
     @Test
@@ -130,17 +132,28 @@ class TeamStrengthModelTest {
         TeamMatchStat complete = row(DEADLINE.minus(Duration.ofDays(3)), 1, 2, true, 2, 2, 2.0, true);
         TeamMatchStat incomplete = row(DEADLINE.minus(Duration.ofDays(3)), 1, 2, true, 2, 2, 0.1, false);
 
-        assertThat(model.fit(List.of(incomplete), DEADLINE)).isEqualTo(model.fit(List.of(complete), DEADLINE));
+        assertThat(model.fit(List.of(incomplete), SEASON, DEADLINE)).isEqualTo(model.fit(List.of(complete), SEASON, DEADLINE));
+    }
+
+    @Test
+    void lastSeasonCountsAsMuchAsTheSettingSays() {
+        List<TeamMatchStat> matches = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            matches.add(new TeamMatchStat("2025-26", 1, i, 1, DEADLINE, 2, true, 3, 0, 3, 0, true));
+            matches.add(new TeamMatchStat("2025-26", 2, i, 1, DEADLINE, 1, false, 0, 3, 0, 3, true));
+        }
+
+        TeamRatings ratings = model.fit(matches, SEASON, DEADLINE);
+        TeamRatings without = new TeamStrengthModel(Tuner.with(PARAMETERS, "lastSeasonWeight", 0.0))
+                .fit(matches, SEASON, DEADLINE);
+
+        assertThat(ratings.attack().get(1)).isGreaterThan(1.2);
+        assertThat(without.attack().get(1)).isCloseTo(1, within(1e-9));
     }
 
     /** Without the average matches that are added to every club, because they weigh more when old matches fade. */
     private static TeamStrengthModel withHalfLife(double days) {
-        ModelParameters p = PARAMETERS;
-        return new TeamStrengthModel(new ModelParameters("test", p.xgShare(), days, 0,
-                p.defaultTeamGoals(), p.defaultHomeFactor(), p.leaguePriorMatches(), p.startMatches(),
-                p.startDecay(), p.startPrior(), p.minutesPrior(), p.ratePriorNineties(), p.priceBandTenths(),
-                p.doubtFade(), p.ownGoalShare(), p.likelyStarter(), p.minimumMatches(),
-                p.horizonMatches(), p.projectionWeight(), p.valueWeight(), p.momentumWeight(), p.clearDifference()));
+        return new TeamStrengthModel(Tuner.with(Tuner.with(PARAMETERS, "teamPriorMatches", 0.0), "halfLifeDays", days));
     }
 
     private static void add(List<TeamMatchStat> matches, Instant kickoff, int home, int away, int homeGoals,
