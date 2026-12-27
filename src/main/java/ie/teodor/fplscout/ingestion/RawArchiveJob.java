@@ -3,6 +3,9 @@ package ie.teodor.fplscout.ingestion;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.slf4j.Logger;
@@ -31,32 +34,37 @@ public class RawArchiveJob {
 
     private final FplClient client;
     private final RawBodySanitiser sanitiser;
+    private final SuppressedPlayerFilter filter;
     private final SeasonResolver seasonResolver;
     private final RawResponseRepository repository;
     private final JsonMapper mapper;
     private final Clock clock;
 
-    public RawArchiveJob(FplClient client, RawBodySanitiser sanitiser, SeasonResolver seasonResolver,
-            RawResponseRepository repository, JsonMapper mapper, Clock clock) {
+    public RawArchiveJob(FplClient client, RawBodySanitiser sanitiser, SuppressedPlayerFilter filter,
+            SeasonResolver seasonResolver, RawResponseRepository repository, JsonMapper mapper, Clock clock) {
         this.client = client;
         this.sanitiser = sanitiser;
+        this.filter = filter;
         this.seasonResolver = seasonResolver;
         this.repository = repository;
         this.mapper = mapper;
         this.clock = clock;
     }
 
-    public void run() {
+    public JobResult run() {
         // Bootstrap goes first: the fixtures body does not say which season or gameweek it belongs to.
-        Label label = archive(FplEndpoint.BOOTSTRAP, null);
-        archive(FplEndpoint.FIXTURES, label);
+        Outcome outcome = new Outcome();
+        Label label = archive(FplEndpoint.BOOTSTRAP, null, outcome);
+        archive(FplEndpoint.FIXTURES, label, outcome);
+        return new JobResult(outcome.stored == 0 ? Map.of() : Map.of("copiesStored", outcome.stored),
+                outcome.notArchived.isEmpty() ? null : "not archived: " + String.join(", ", outcome.notArchived));
     }
 
     /**
      * Archives one endpoint and returns the label of the stored copy. A failure is logged and ends
      * here, so one endpoint can never stop the other.
      */
-    private Label archive(FplEndpoint endpoint, Label knownLabel) {
+    private Label archive(FplEndpoint endpoint, Label knownLabel, Outcome outcome) {
         try {
             String today = clock.instant().atZone(ZoneOffset.UTC).toLocalDate().toString();
             Optional<RawResponseDocument> existing = repository.findByEndpointAndFetchedOn(endpoint.id(), today);
@@ -70,7 +78,8 @@ public class RawArchiveJob {
                 log.warn("{} is archived without a season, because bootstrap-static was not usable", endpoint.id());
                 label = Label.UNKNOWN;
             }
-            store(endpoint, label, body);
+            store(endpoint, label, filter.apply(body, label.season()));
+            outcome.stored++;
             return label;
         } catch (FplClientException | UnusableBodyException e) {
             log.error("{} was not archived: {}", endpoint.id(), e.getMessage());
@@ -78,6 +87,7 @@ public class RawArchiveJob {
             // Unexpected: log the type only, since a message could quote the body.
             log.error("{} was not archived: {}", endpoint.id(), e.getClass().getName());
         }
+        outcome.notArchived.add(endpoint.id());
         return null;
     }
 
@@ -105,6 +115,13 @@ public class RawArchiveJob {
             log.warn("Could not read the season from bootstrap-static: {}", e.getClass().getSimpleName());
             return null;
         }
+    }
+
+    /** What one run has done so far. */
+    private static class Outcome {
+
+        private int stored;
+        private final List<String> notArchived = new ArrayList<>();
     }
 
     /** {@code gameweek} is null before the season's first deadline. */

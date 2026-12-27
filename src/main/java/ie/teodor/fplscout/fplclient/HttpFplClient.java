@@ -3,6 +3,7 @@ package ie.teodor.fplscout.fplclient;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.locks.ReentrantLock;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,6 +36,7 @@ public class HttpFplClient implements FplClient {
     private final Sleeper sleeper;
     private final RestClient http;
 
+    private final ReentrantLock turn = new ReentrantLock(true);
     private Long lastCallNanos;
 
     @Autowired
@@ -80,11 +82,21 @@ public class HttpFplClient implements FplClient {
     }
 
     /**
-     * Synchronized so that two callers can never exceed the rate limit together.
+     * One caller at a time, so that two can never exceed the rate limit together. The lock is fair: the
+     * capture before a deadline gets its turn after at most one call of a long backfill.
      *
      * @param path below the API base URL, without slashes at either end
      */
-    private synchronized byte[] fetch(String path) {
+    private byte[] fetch(String path) {
+        turn.lock();
+        try {
+            return fetchWithRetries(path);
+        } finally {
+            turn.unlock();
+        }
+    }
+
+    private byte[] fetchWithRetries(String path) {
         if (properties.contactEmail().isBlank()) {
             throw new FplClientException("Refusing to call FPL: set the FPL_CONTACT_EMAIL environment variable");
         }

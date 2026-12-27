@@ -16,8 +16,16 @@ public record ElementDto(
         int nowCost,
         int totalPoints,
         String status,
+        Integer chanceOfPlayingThisRound,
         Integer chanceOfPlayingNextRound,
         String selectedByPercent,
+        int transfersInEvent,
+        int transfersOutEvent,
+        int costChangeEvent,
+        Integer penaltiesOrder,
+        Integer directFreekicksOrder,
+        Integer cornersAndIndirectFreekicksOrder,
+        String epNext,
         String expectedGoals
 )
 {

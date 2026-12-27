@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -31,6 +32,7 @@ import ie.teodor.fplscout.domain.Position;
 import ie.teodor.fplscout.domain.Season;
 import ie.teodor.fplscout.fplclient.FplEndpoint;
 import ie.teodor.fplscout.persistence.FixtureDocument;
+import ie.teodor.fplscout.persistence.GameweekDocument;
 import ie.teodor.fplscout.persistence.PlayerDocument;
 import ie.teodor.fplscout.persistence.RawResponseDocument;
 import ie.teodor.fplscout.persistence.RawResponseRepository;
@@ -60,6 +62,14 @@ class ReferenceSyncIntegrationTest {
     @Autowired
     RawBodySanitiser sanitiser;
     @Autowired
+    SuppressedPlayerFilter filter;
+    @Autowired
+    JobRunner jobs;
+    @Autowired
+    PlayerRemoval removal;
+    @Autowired
+    RetentionJob retention;
+    @Autowired
     SeasonResolver seasonResolver;
     @Autowired
     JsonMapper json;
@@ -71,8 +81,8 @@ class ReferenceSyncIntegrationTest {
     @BeforeEach
     void startEmpty() {
         // Empties the collections but keeps their indexes.
-        Stream.of(RawResponseDocument.class, SeasonDocument.class, TeamDocument.class, PlayerDocument.class,
-                FixtureDocument.class, SuppressedPlayerDocument.class)
+        Stream.of(RawResponseDocument.class, SeasonDocument.class, GameweekDocument.class, TeamDocument.class,
+                PlayerDocument.class, FixtureDocument.class, SuppressedPlayerDocument.class)
                 .forEach(type -> mongo.remove(new Query(), type));
         bootstrap = (ObjectNode) json.readTree(savedResponse("bootstrap-static.json"));
         fixtures = json.readTree(savedResponse("fixtures.json"));
@@ -86,7 +96,7 @@ class ReferenceSyncIntegrationTest {
         List<Object> first = everything();
         sync.run();
 
-        assertThat(everything()).isEqualTo(first).hasSize(1 + 20 + 5 + 380);
+        assertThat(everything()).isEqualTo(first).hasSize(1 + 38 + 20 + 5 + 380);
         assertThat(all(SeasonDocument.class)).containsExactly(new SeasonDocument("2026-27",
                 Instant.parse("2026-08-21T17:30:00Z"), Season.Status.ACTIVE));
     }
@@ -257,7 +267,7 @@ class ReferenceSyncIntegrationTest {
 
         sync.run();
 
-        assertThat(everything()).hasSize(1 + 20 + 5 + 380);
+        assertThat(everything()).hasSize(1 + 38 + 20 + 5 + 380);
     }
 
     @Test
@@ -309,8 +319,12 @@ class ReferenceSyncIntegrationTest {
 
     private void collectAt(String instant) {
         Clock clock = Clock.fixed(Instant.parse(instant), ZoneOffset.UTC);
-        RawArchiveJob archive = new RawArchiveJob(client, sanitiser, seasonResolver, rawResponses, json, clock);
-        new DataCollector(archive, sync, mock(), clock).collect();
+        RawArchiveJob archive = new RawArchiveJob(client, sanitiser, filter, seasonResolver, rawResponses, json, clock);
+        SnapshotRebuild noSnapshots = mock();
+        MatchStatSync noMatchStats = mock();
+        when(noSnapshots.run()).thenReturn(JobResult.NOTHING_TO_DO);
+        when(noMatchStats.run()).thenReturn(JobResult.NOTHING_TO_DO);
+        new DataCollector(jobs, removal, archive, sync, noSnapshots, noMatchStats, retention, mock(), clock).collect();
     }
 
     private void serve(FplEndpoint endpoint, JsonNode body) {
@@ -355,7 +369,8 @@ class ReferenceSyncIntegrationTest {
 
     /** All reference documents, MongoDB ids included. */
     private List<Object> everything() {
-        return Stream.of(SeasonDocument.class, TeamDocument.class, PlayerDocument.class, FixtureDocument.class)
+        return Stream.of(SeasonDocument.class, GameweekDocument.class, TeamDocument.class, PlayerDocument.class,
+                        FixtureDocument.class)
                 .<Object>flatMap(type -> all(type).stream())
                 .toList();
     }

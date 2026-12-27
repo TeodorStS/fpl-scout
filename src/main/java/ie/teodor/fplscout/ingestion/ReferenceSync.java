@@ -1,5 +1,6 @@
 package ie.teodor.fplscout.ingestion;
 
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -35,7 +36,7 @@ public class ReferenceSync {
     }
 
     /** @throws ReferenceDataException if a row can't be mapped; nothing has been overwritten then */
-    public void run() {
+    public JobResult run() {
         // First and on its own, so that a problem with FPL's data can never delay a removal.
         Set<Integer> suppressed = suppressedPlayers.codes();
         store.deletePlayers(suppressed);
@@ -43,7 +44,7 @@ public class ReferenceSync {
         Optional<RawCopies.Newest> newest = rawCopies.newest();
         if (newest.isEmpty()) {
             log.warn("Reference sync skipped: there is no usable bootstrap-static copy");
-            return;
+            return JobResult.NOTHING_TO_DO;
         }
         Season season = newest.get().season();
         if (newest.get().fixtures().isEmpty()) {
@@ -52,11 +53,13 @@ public class ReferenceSync {
 
         // Everything is mapped before the first write, so a bad row leaves the stored data alone.
         ReferenceData mapped = referenceMapper.map(season, newest.get().bootstrap(), newest.get().fixtures());
-        ReferenceData data = new ReferenceData(season, mapped.teams(),
+        ReferenceData data = new ReferenceData(season, mapped.gameweeks(), mapped.teams(),
                 mapped.players().stream().filter(player -> !suppressed.contains(player.code())).toList(),
                 mapped.fixtures());
         store.save(data);
         log.info("Reference data synced for {}: {} teams, {} players, {} fixtures", season.id(),
                 data.teams().size(), data.players().size(), data.fixtures().size());
+        return JobResult.ok(Map.of("teams", data.teams().size(), "players", data.players().size(),
+                "fixtures", data.fixtures().size()));
     }
 }

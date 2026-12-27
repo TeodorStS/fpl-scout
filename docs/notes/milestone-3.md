@@ -73,7 +73,7 @@ DataCollector -> RawArchiveJob -> ReferenceSync     milestones 1 and 2
 
 ## Suppressed players
 
-They are never fetched and get no rows. Adding a player later deletes his stored rows on the next run, before anything else happens. All matches of his current club are then marked not complete.
+They are never fetched and get no rows. Adding a player later deletes his stored rows on the next run, before anything else happens. All matches of his current club are then marked not complete. Milestone 4 also removes him from the raw copies.
 
 ## The tests
 

@@ -10,6 +10,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import ie.teodor.fplscout.domain.Fixture;
+import ie.teodor.fplscout.domain.Gameweek;
 import ie.teodor.fplscout.domain.Player;
 import ie.teodor.fplscout.domain.Position;
 import ie.teodor.fplscout.domain.ReferenceData;
@@ -37,6 +38,8 @@ class ReferenceMapperTest {
                 json.readValue(savedResponse("bootstrap-static.json"), BootstrapDto.class),
                 json.readValue(savedResponse("fixtures.json"), new TypeReference<>() { }));
 
+        assertThat(data.gameweeks()).hasSize(38).contains(new Gameweek("2026-27", 10,
+                Instant.parse("2026-11-06T18:30:00Z"), true, true));
         assertThat(data.teams()).hasSize(20).contains(new Team("2026-27", 43, 15, "Man City", "MCI"));
         assertThat(data.players()).hasSize(5)
                 .contains(new Player("2026-27", 466052, 399, "Cherki", 43, Position.MID))
@@ -75,6 +78,7 @@ class ReferenceMapperTest {
     }
 
     private static ElementDto player(int id, int team, int elementType) {
-        return new ElementDto(id, 1000 + id, "Someone", team, elementType, 50, 0, "a", null, "0.0", "0.00");
+        return new ElementDto(id, 1000 + id, "Someone", team, elementType, 50, 0, "a", null, null, "0.0", 0, 0, 0, null, null,
+                null, null, "0.00");
     }
 }

@@ -10,8 +10,10 @@ import java.net.InetSocketAddress;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,7 +29,7 @@ class HttpFplClientTest {
     private static final byte[] BOOTSTRAP = savedResponse("bootstrap-static.json");
 
     private final Deque<Integer> statuses = new ArrayDeque<>();
-    private final List<String> paths = new ArrayList<>();
+    private final List<String> paths = Collections.synchronizedList(new ArrayList<>());
     private final List<String> userAgents = new ArrayList<>();
     private final List<Duration> waits = new ArrayList<>();
     private byte[] body = BOOTSTRAP;
@@ -125,6 +127,32 @@ class HttpFplClientTest {
         assertThat(client(Duration.ZERO).fetchRawGameweekLive(10)).isEqualTo(body);
 
         assertThat(paths).containsExactly("/event/10/live/");
+    }
+
+    @Test
+    void anotherCallerGetsItsTurnDuringALongLoad() throws Exception {
+        HttpFplClient client = client(Duration.ZERO);
+        AtomicBoolean stop = new AtomicBoolean();
+        Thread longLoad = new Thread(() -> {
+            while (!stop.get()) {
+                client.fetchRawGameweekLive(1);
+            }
+        });
+        longLoad.start();
+        try {
+            while (paths.size() < 5) {
+                Thread.onSpinWait();
+            }
+            int before = paths.size();
+
+            client.fetchRaw(FplEndpoint.FIXTURES);
+
+            // Room for calls made before this one joined the queue. An unfair lock would allow hundreds.
+            assertThat(paths.indexOf("/fixtures/") - before).isLessThan(20);
+        } finally {
+            stop.set(true);
+            longLoad.join();
+        }
     }
 
     @Test

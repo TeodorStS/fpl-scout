@@ -7,6 +7,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 import ie.teodor.fplscout.domain.Fixture;
+import ie.teodor.fplscout.domain.Gameweek;
 import ie.teodor.fplscout.domain.Player;
 import ie.teodor.fplscout.domain.Position;
 import ie.teodor.fplscout.domain.ReferenceData;
@@ -14,6 +15,7 @@ import ie.teodor.fplscout.domain.Season;
 import ie.teodor.fplscout.domain.Team;
 import ie.teodor.fplscout.fplclient.dto.BootstrapDto;
 import ie.teodor.fplscout.fplclient.dto.ElementDto;
+import ie.teodor.fplscout.fplclient.dto.EventDto;
 import ie.teodor.fplscout.fplclient.dto.FixtureDto;
 import ie.teodor.fplscout.fplclient.dto.TeamDto;
 
@@ -35,9 +37,17 @@ public class ReferenceMapper {
         Map<Integer, Integer> teamCodes =
                 bootstrap.teams().stream().collect(Collectors.toMap(TeamDto::id, TeamDto::code));
         return new ReferenceData(season,
+                bootstrap.events().stream().map(event -> gameweek(season, event)).toList(),
                 bootstrap.teams().stream().map(team -> team(season, team)).toList(),
                 bootstrap.elements().stream().map(player -> player(season, player, teamCodes)).toList(),
                 fixtures.stream().map(fixture -> fixture(season, fixture, teamCodes)).toList());
+    }
+
+    private static Gameweek gameweek(Season season, EventDto event) {
+        if (event.deadlineTime() == null) {
+            throw new ReferenceDataException("gameweek " + event.id() + " has no deadline");
+        }
+        return new Gameweek(season.id(), event.id(), event.deadlineTime(), event.finished(), event.dataChecked());
     }
 
     private static Team team(Season season, TeamDto team) {

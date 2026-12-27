@@ -70,7 +70,7 @@ Add the player's `code` as the `_id`. The next sync deletes them from `players` 
 db.suppressed_players.insertOne({ _id: 123456 })
 ```
 
-One limit: the compressed raw copies still contain that player until they are deleted after 12 months.
+Since milestone 4 the player is also removed from the compressed raw copies.
 
 ## GitHub Actions
 
