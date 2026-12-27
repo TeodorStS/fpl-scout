@@ -30,7 +30,7 @@ export function TrackRecord() {
         {list?.length === 0 && (
           <Panel>
             <h3>No list to check yet</h3>
-            <p>A list counts when it was saved before the deadline. Its result appears once its four matches are played.</p>
+            <p>A list counts when it was saved before the deadline. Its result appears once all its matches are played.</p>
           </Panel>
         )}
         {list && list.length > 0 && (
@@ -66,8 +66,8 @@ function PastList({ gameweek }: { gameweek: number }) {
     <>
       <h3>The best of gameweek {gameweek}</h3>
       <p>
-        {data.complete ? `All ${data.horizonFixtures} matches are played.`
-          : `Points so far. The result counts once all ${data.horizonFixtures} matches are played.`}
+        {data.complete ? 'All matches of this list are played.'
+          : 'Points so far. The result counts once all matches of this list are played.'}
       </p>
       <DataTable caption={`The best five players per position of gameweek ${gameweek}`}
                  columns={['Player', 'Projected', 'Real', 'Matches played']}
@@ -90,8 +90,8 @@ function PastSeason({ result }: { result: Backtest }) {
     <>
       <p>
         The model replayed {season(result.testSeason)} from gameweek {result.firstGameweek} to {result.lastGameweek} and
-        saw only what was known before each deadline. Its settings came from earlier seasons. These are the real points
-        per pick over the next {result.horizon} matches.
+        saw only what was known before each deadline, except that it had the final dates of moved matches. Its settings
+        came from earlier seasons. These are the real points per pick over the next {result.horizon} matches.
       </p>
       <DataTable caption={`Points per pick in ${season(result.testSeason)}`}
                  columns={['Method', 'Points per pick', 'FPL Scout’s lead', '95% range of the lead']}
@@ -109,7 +109,7 @@ function PastSeason({ result }: { result: Backtest }) {
       )}
       <h3>By position</h3>
       <ByPosition methods={result.methods} order={overall.map((row) => row.method)} />
-      <ul className="explained">
+      <ul role="list" className="explained">
         <li><strong>The crowd:</strong> the players whom most managers were buying.</li>
         <li><strong>Points per game:</strong> the best average of the season so far.</li>
         <li><strong>Form:</strong> the best average of the last matches.</li>

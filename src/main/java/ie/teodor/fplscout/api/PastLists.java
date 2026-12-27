@@ -118,7 +118,8 @@ class PastLists {
                     .collect(Collectors.toSet());
             int matchesPlayed = (int) covered.stream().filter(played::contains).count();
             complete &= matchesPlayed == covered.size();
-            // A match without a row of the player counts as 0: he has left the club or the league.
+            // A match without a row of the player counts as 0: he has left the club or the league. The backtest
+            // differs in one case, because it counts the points of a player who moved at his new club.
             int points = rows.getOrDefault(pick.playerCode(), List.of()).stream()
                     .filter(row -> covered.contains(meeting(row))).mapToInt(PlayerMatchStat::totalPoints).sum();
             int rank = (int) outcomes.stream()

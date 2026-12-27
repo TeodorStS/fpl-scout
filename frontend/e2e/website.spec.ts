@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { answer } from '../test/madeUp'
+import { answer, picks, scout } from '../test/madeUp'
 
 /** Everything the browser asked for, and everything it complained about, such as a broken security policy. */
 let requests: string[]
@@ -89,6 +89,32 @@ test('everything works with the keyboard', async ({ page }) => {
   await page.keyboard.press('Tab')
   await page.keyboard.press('ArrowLeft')
   await expect(page).toHaveURL('/?position=GKP&maxPrice=14.5')
+})
+
+test('going back finds the same place in the list', async ({ page }) => {
+  const long = Array.from({ length: 20 }, (_, index) => ({
+    ...picks[0]!, rank: index + 1, player: { ...picks[0]!.player, code: index === 14 ? 105 : 200 + index, name: `Player ${index + 1}` },
+  }))
+  await page.route('**/api/v1/scout?*', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 100)) // An answer from memory would hide the problem.
+    await route.fulfill({ json: { ...scout, picks: long } })
+  })
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Player 15' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Harkovy' })).toBeFocused()
+  await page.goBack()
+  await expect(page.getByRole('link', { name: 'Player 15' })).toBeInViewport()
+})
+
+test('links to a part of a page work, also when the part does not exist', async ({ page }) => {
+  await page.goto('/#123')
+  await expect(page.getByRole('heading', { name: 'Picks for gameweek 18' })).toBeVisible()
+  await page.goto('/about')
+  for (let time = 0; time < 2; time++) {
+    await page.getByRole('link', { name: 'Privacy notice' }).click()
+    await expect(page.getByRole('heading', { name: 'Privacy notice' })).toBeFocused()
+    await expect(page.getByRole('heading', { name: 'Privacy notice' })).toBeInViewport()
+  }
 })
 
 test('nothing is cut off on the smallest phone or with text twice as large', async ({ page }) => {

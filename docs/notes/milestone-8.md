@@ -28,7 +28,7 @@ Suppressed players are still read on every request and never kept, so a removal 
 ### Three decisions about past lists
 
 1. **A list is finished when its matches are played.** Before, it waited until every pick had played four matches, so one player who left the league kept it open forever.
-2. **A match the player missed counts as 0**, as in the backtest. A match belongs to a list by club, opponent and ground. That stays true when it is moved to another week.
+2. **A match the player missed counts as 0**, as in the backtest. One case differs: when a pick moves to another Premier League club, the backtest counts the points at the new club and this gives 0. A match belongs to a list by club, opponent and ground. That stays true when it is moved to another week.
 3. **Injured, suspended and doubtful players are left out of the past lists**, because the picks page hides them by default. The result should be about what a visitor saw.
 
 No list had counted yet when this changed, so no result was improved by it.
@@ -37,12 +37,12 @@ No list had counted yet when this changed, so no result was improved by it.
 
 | File | What it does |
 | --- | --- |
-| `api.ts` | The types of the API's answers and `useApi`, one small function that fetches an address. It drops answers that are no longer wanted and gives up after 10 seconds. |
+| `api.ts` | The types of the API's answers and `useApi`, one small function that fetches an address. It drops answers that are no longer wanted and gives up after 10 seconds. It remembers the last answers until the page is reloaded or closed, so going back finds the list at its old height, and it always asks again. A player removed in between can show for a moment, until the new answer is there. |
 | `filters.ts` | Turns the page's address into filters and back. Wrong values from a hand-edited address count as "not set". |
 | `labels.ts` | Every code of the API in plain words. An unknown code is shown as nothing, so a new one can't break the page. |
 | `App.tsx` | Header, menu, banner for old data, footer, and which page belongs to which address. |
 | `pages/` | One file per page. |
-| `components/PageHeading` | The browser doesn't notice that a new page was opened, because only a part of the page changes. This moves the focus to the title, so a screen reader reads it out. |
+| `components/PageHeading` | The browser doesn't notice that a new page was opened, because only a part of the page changes. This moves the focus to the title, so a screen reader reads it out. A link to a part of a page, such as the privacy notice, moves it there. |
 | `components/PicksTable` | One real table. On a phone, CSS lays each row out as a card, so nothing is written twice. |
 | `components/FilterBar` | The filters. The slider waits a quarter of a second until it rests, so it doesn't ask for ten lists on the way. |
 | `styles.css` | All colours once, as pairs for light and dark, taken from teodorstoyanov.dev. |
@@ -63,7 +63,7 @@ The same limit as on the server, 384 MB, with 690 players and 36 past lists of m
 ## Tests
 
 - **Components** (Vitest, 13 tests): the price filter sends the right request and shows reason and warnings; every state, such as loading, empty, failed and old data.
-- **Real browser** (Playwright, 4 tests on a phone and a laptop size): a visit through all pages, the keyboard alone, a 320 pixel screen and text twice as large. Each page gets an automatic accessibility check. Every test also fails if the page calls another host, sets a cookie or breaks the security policy.
+- **Real browser** (Playwright, 6 tests on a phone and a laptop size): a visit through all pages, going back to the same place in the list, links to a part of a page, the keyboard alone, a 320 pixel screen and text twice as large. Each page gets an automatic accessibility check. Every test also fails if the page calls another host, sets a cookie or breaks the security policy.
 - **Java**: the finished lists, a pick who left the league, the list in memory, the page addresses and the headers.
 
 An automatic check finds only some accessibility problems. A person with a screen reader hasn't tried the site yet.
@@ -98,6 +98,9 @@ Two places differ on purpose:
 
 - An answer from the Premier League, and Teodor's decision.
 - An Nginx route with HTTPS, the HSTS header, and a request limit for each visitor.
-- `FPLSCOUT_PUBLIC_EMAIL` on the server.
+- `FPLSCOUT_PUBLIC_EMAIL` on the server. Without it, a player who objects is sent to public GitHub issues.
 - A period after which server logs are deleted, written into the privacy notice.
+- The privacy notice must also say who runs the site and how long player data is kept. Injured and doubtful may count as health data, which has stricter rules (GDPR Article 9), so showing them needs a legal basis. This needs a decision first.
+- Past lists are calculated one at a time. Many visitors at once could make the other pages wait, so finished lists should then be kept for longer than 10 minutes.
+- In May, the lists of gameweeks 36 to 38 cover fewer than 4 matches, so their averages can't be compared with the others. The page should say so by then.
 - Whether search engines should get a page per player, gameweek and position. This is still open.

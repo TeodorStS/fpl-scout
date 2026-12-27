@@ -10,12 +10,18 @@ export function PageHeading({ title, children }: { title: string; children: Reac
   const { key, hash } = useLocation()
   const how = useNavigationType()
   useEffect(() => {
-    if (hash) return document.querySelector(hash)?.scrollIntoView()
+    if (hash) return
     if (key === 'default') return // The first page, which the browser has announced itself.
     if (how === 'PUSH') window.scrollTo(0, 0)
     heading.current?.focus({ preventScroll: true })
     // Only when the page appears: changing a filter must not take the focus away from it.
   }, [])
+  useEffect(() => {
+    const target = hash && document.getElementById(hash.slice(1))
+    if (!target) return
+    target.scrollIntoView()
+    target.focus({ preventScroll: true })
+  }, [key, hash])
   return (
     <>
       <title>{`${title} | FPL Scout`}</title>

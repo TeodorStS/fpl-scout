@@ -282,6 +282,7 @@
   .data {
     td, thead th:not(:first-child) { text-align: end; }
     tbody th { position: sticky; inset-inline-start: 0; background: var(--surface); a { display: inline-block; padding-block: 2px; font-weight: 600; } }
+    tbody tr:last-child th { border-end-start-radius: 7px; }
     a[aria-current] { color: var(--ink); text-decoration: none; }
   }
 
@@ -350,6 +351,7 @@
     .check { min-inline-size: 100%; }
 
     .picks {
+      .number { text-align: start; }
       border: 0;
       background: none;
       &, tbody, th, td { display: block; }
@@ -382,6 +384,7 @@
 
   /* High contrast removes backgrounds, so what they say gets a border or a system colour. */
   @media (forced-colors: active) {
+    nav a:not([aria-current='page']) { border-color: Canvas; }
     .choices label:has(:checked) { forced-color-adjust: none; background: SelectedItem; color: SelectedItemText; }
     .bar { border: 1px solid CanvasText; div { forced-color-adjust: none; background: CanvasText; } }
     .tag, .fixtures li, .legend span { border: 1px solid CanvasText; }

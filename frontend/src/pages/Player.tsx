@@ -14,7 +14,14 @@ export function Player() {
 
 function PlayerPage({ code }: { code: string }) {
   const { status, data, retry } = useApi<PlayerAnswer>(`/players/${encodeURIComponent(code)}`)
-  if (status === 'failed') return <FailedPanel what="This player" retry={retry} />
+  if (status === 'failed') {
+    return (
+      <>
+        <PageHeading title="Player">Player</PageHeading>
+        <FailedPanel what="This player" retry={retry} />
+      </>
+    )
+  }
   if (status === 'missing') return <Missing />
   return (
     <>
@@ -65,7 +72,7 @@ function Details({ pick, gameweek }: { pick: Pick; gameweek: number }) {
           {parts.length > 0 && (
             <>
               <h3>Compared with other {many.toLowerCase()}</h3>
-              <ul className="parts">
+              <ul role="list" className="parts">
                 {parts.map(({ key, name, value }) => {
                   const part = components[key]!
                   return (
@@ -82,7 +89,7 @@ function Details({ pick, gameweek }: { pick: Pick; gameweek: number }) {
         </section>
         <section>
           <h2>Next {upcoming.length} matches</h2>
-          <ol className="panel matches">
+          <ol role="list" className="panel matches">
             {upcoming.map((match) => {
               const { word, className } = DIFFICULTIES[match.difficulty]
               return (

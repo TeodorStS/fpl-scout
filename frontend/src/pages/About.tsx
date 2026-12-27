@@ -35,8 +35,8 @@ export function About({ meta }: { meta?: Meta }) {
           changed afterwards. Only final lists count in the track record.
         </p>
       </section>
-      <section id="privacy">
-        <h2>Privacy notice</h2>
+      <section>
+        <h2 id="privacy" tabIndex={-1}>Privacy notice</h2>
         <h3>If you visit</h3>
         <p>
           There are no accounts, cookies, analytics or advertising, and nothing is loaded from other companies. Your
@@ -45,7 +45,7 @@ export function About({ meta }: { meta?: Meta }) {
         <h3>If you are a player</h3>
         <p>
           The site uses public Fantasy Premier League data: name, club, price, ownership, match statistics and whether a
-          player is available. It does so to compare players for a free game, on the basis of legitimate interests
+          player is available, injured, suspended or doubtful. It does so to compare players for a free game, on the basis of legitimate interests
           (Article 6(1)(f) of the GDPR). It never stores the text of injury news, or photos.
         </p>
         <p>

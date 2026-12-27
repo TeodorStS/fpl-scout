@@ -4,7 +4,7 @@ import { DIFFICULTIES } from '../labels'
 /** The next matches as small coloured boxes. The colour is also said in words, for people who can't see it. */
 export function FixtureStrip({ matches }: { matches: Match[] }) {
   return (
-    <ul className="fixtures">
+    <ul role="list" className="fixtures">
       {matches.map((match) => {
         const { word, className } = DIFFICULTIES[match.difficulty]
         return (

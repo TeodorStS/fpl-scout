@@ -667,7 +667,7 @@ These are the Premier League website terms, which I read in full. The FPL game h
 
 ### Three decisions to make before milestone 1 ships
 
-1. **Decision A: injury text.** My recommendation: strip `news` before anything is stored, keep the numeric chance of playing and a coarse status, and never show `news` in the API or UI. The model does not use the text, so you lose nothing, and the raw archive stops holding health text.
+1. **Decision A: injury text.** My recommendation: strip `news` before anything is stored, keep the numeric chance of playing and a coarse status, and never show `news` in the API or UI. The model does not use the text, so you lose nothing, and the raw archive stops holding health text. *Decided 2026-12-27 for the website:* it shows the coarse status in words (injured, suspended, doubtful) beside the name, never the text. It is private for now. Before it goes public, showing those words needs a legal basis under Art. 9.
 2. **Decision B: the test fixtures.** `bootstrap-static.json` in `src/test/resources` holds all 672 players with their `news` text. If the repo is public, that republishes the data. Trim it to about five players and remove `news`.
 3. **Decision C: retention.** Choose how long `raw_responses` and server logs are kept, and write the number down. A stated period is what the regulator expects, and the exact figure matters less than having one.
 

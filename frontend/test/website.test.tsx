@@ -137,7 +137,7 @@ test('the track record shows the chosen gameweek and the honest range of the tes
   await screen.findByRole('heading', { name: 'The best of gameweek 18' })
   await user.click(screen.getByRole('link', { name: 'Gameweek 17' }))
   await screen.findByRole('heading', { name: 'The best of gameweek 17' })
-  screen.getByText('All 4 matches are played.')
+  screen.getByText('All matches of this list are played.')
   screen.getByText('−0.1 to +1.0')
   screen.getByText(/The lead over the crowd and points per game could be luck/)
 })

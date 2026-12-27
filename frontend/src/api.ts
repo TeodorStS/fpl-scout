@@ -74,9 +74,13 @@ export interface Loaded<T> { status: 'loading' | 'ready' | 'missing' | 'failed';
 
 const PATIENCE_MS = 10_000
 
+/** The last answer to each address, so that Back finds the list at its old height. Every
+ *  answer is asked for again at once, and all are gone when the page is reloaded or closed. */
+const answers = new Map<string, unknown>()
+
 /** Fetches an address of the API, again whenever it changes. An answer that is no longer wanted is dropped. */
 export function useApi<T>(path: string): Loaded<T> {
-  const [state, setState] = useState<Omit<Loaded<T>, 'retry'>>({ status: 'loading' })
+  const [state, setState] = useState<Omit<Loaded<T>, 'retry'>>(() => ({ status: 'loading', data: answers.get(path) as T | undefined }))
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
@@ -84,9 +88,13 @@ export function useApi<T>(path: string): Loaded<T> {
     setState((before) => ({ ...before, status: 'loading' }))
     fetch(`/api/v1${path}`, { signal: AbortSignal.any([leaving.signal, AbortSignal.timeout(PATIENCE_MS)]) })
       .then(async (response) => {
-        if (response.status === 404) return setState({ status: 'missing' })
+        if (response.status === 404) {
+          answers.delete(path)
+          return setState({ status: 'missing' })
+        }
         if (!response.ok) throw new Error(`The API answered ${response.status}`)
         const data = (await response.json()) as T
+        answers.set(path, data)
         setState({ status: 'ready', data })
       })
       .catch(() => {
