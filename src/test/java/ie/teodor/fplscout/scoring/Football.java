@@ -16,7 +16,7 @@ import ie.teodor.fplscout.domain.SnapshotSource;
 import ie.teodor.fplscout.domain.TeamMatchStat;
 
 /** A small made-up season in which every number can be chosen. Gameweek 20 is about to be played. */
-class Football {
+public class Football {
 
     static final String SEASON = "2026-27";
     static final int NOW = 20;
@@ -44,7 +44,7 @@ class Football {
         return DEADLINE.minus(Duration.ofDays(7L * (NOW - gameweek)));
     }
 
-    GameweekView view() {
+    public GameweekView view() {
         return new InMemoryGameweekView(new FixtureSnapshot(SEASON, NOW, DEADLINE, DEADLINE, SnapshotSource.DEADLINE,
                 List.copyOf(planned)), RULES, List.copyOf(snapshots), List.copyOf(playerMatches),
                 List.copyOf(teamMatches));
@@ -91,7 +91,7 @@ class Football {
     }
 
     /** Four clubs that have played each other for 19 gameweeks, eleven starters and three substitutes each. */
-    static Football season() {
+    public static Football season() {
         Football season = new Football();
         for (int gameweek = 1; gameweek < NOW; gameweek++) {
             int shift = gameweek % 3;

@@ -13,12 +13,13 @@ import ie.teodor.fplscout.fplclient.FplEndpoint;
 import ie.teodor.fplscout.persistence.RawResponseDocument;
 import ie.teodor.fplscout.persistence.RawResponseRepository;
 import ie.teodor.fplscout.persistence.RawResponseRepository.CopyName;
+import ie.teodor.fplscout.persistence.ScoutRunStore;
 import ie.teodor.fplscout.persistence.SnapshotStore;
 import ie.teodor.fplscout.persistence.SuppressedPlayerDocument;
 import ie.teodor.fplscout.persistence.SuppressedPlayers;
 
 /**
- * Removes suppressed players from the snapshots and, once per player, from the stored raw copies.
+ * Removes suppressed players from the snapshots, the scout lists and, once per player, from the stored raw copies.
  * {@link ReferenceSync} and {@link MatchStatSync} remove them from their own collections.
  */
 @Component
@@ -28,13 +29,15 @@ public class PlayerRemoval {
 
     private final SuppressedPlayers suppressedPlayers;
     private final SnapshotStore snapshots;
+    private final ScoutRunStore scoutRuns;
     private final RawResponseRepository rawResponses;
     private final SuppressedPlayerFilter filter;
 
-    public PlayerRemoval(SuppressedPlayers suppressedPlayers, SnapshotStore snapshots,
+    public PlayerRemoval(SuppressedPlayers suppressedPlayers, SnapshotStore snapshots, ScoutRunStore scoutRuns,
             RawResponseRepository rawResponses, SuppressedPlayerFilter filter) {
         this.suppressedPlayers = suppressedPlayers;
         this.snapshots = snapshots;
+        this.scoutRuns = scoutRuns;
         this.rawResponses = rawResponses;
         this.filter = filter;
     }
@@ -45,6 +48,14 @@ public class PlayerRemoval {
         int snapshotRows = snapshots.deletePlayers(codes);
         if (snapshotRows > 0) {
             counts.put("snapshotRowsDeleted", snapshotRows);
+        }
+        int changedLists = scoutRuns.deletePlayers(codes);
+        if (changedLists > 0) {
+            counts.put("scoutListsChanged", changedLists);
+        }
+        int predictions = scoutRuns.deletePredictions(codes);
+        if (predictions > 0) {
+            counts.put("predictionsDeleted", predictions);
         }
         List<Integer> uncleaned = suppressedPlayers.all().stream()
                 .filter(player -> !player.rawCopiesCleaned()).map(SuppressedPlayerDocument::code).toList();

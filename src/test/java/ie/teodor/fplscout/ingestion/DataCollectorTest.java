@@ -47,6 +47,7 @@ class DataCollectorTest {
     private final ReferenceSync referenceSync = mock();
     private final SnapshotRebuild snapshotRebuild = mock();
     private final MatchStatSync matchStatSync = mock();
+    private final ScoutJob scoutJob = mock();
     private final RetentionJob retention = mock();
     private final AlertClient alerts = mock();
 
@@ -57,6 +58,8 @@ class DataCollectorTest {
         when(referenceSync.run()).thenReturn(JobResult.ok(Map.of("players", 5)));
         when(snapshotRebuild.run()).thenReturn(JobResult.NOTHING_TO_DO);
         when(matchStatSync.run()).thenReturn(JobResult.NOTHING_TO_DO);
+        when(scoutJob.finalList()).thenReturn(JobResult.NOTHING_TO_DO);
+        when(scoutJob.earlyList()).thenReturn(JobResult.NOTHING_TO_DO);
         when(retention.run()).thenReturn(JobResult.NOTHING_TO_DO);
     }
 
@@ -73,12 +76,14 @@ class DataCollectorTest {
     void fromNineItArchivesAndThenSyncs() {
         collectorAt("2026-11-12T09:00:00Z").collect();
 
-        InOrder order = inOrder(playerRemoval, archive, referenceSync, snapshotRebuild, matchStatSync);
+        InOrder order = inOrder(playerRemoval, archive, referenceSync, snapshotRebuild, matchStatSync, scoutJob);
         order.verify(playerRemoval).run();
         order.verify(archive).run();
         order.verify(referenceSync).run();
         order.verify(snapshotRebuild).run();
         order.verify(matchStatSync).run();
+        order.verify(scoutJob).finalList();
+        order.verify(scoutJob).earlyList();
     }
 
     @Test
@@ -189,6 +194,6 @@ class DataCollectorTest {
     private DataCollector collectorAt(String instant) {
         Clock clock = Clock.fixed(Instant.parse(instant), ZoneOffset.UTC);
         return new DataCollector(new JobRunner(runs, clock), playerRemoval, archive, referenceSync, snapshotRebuild,
-                matchStatSync, retention, alerts, clock);
+                matchStatSync, scoutJob, retention, alerts, clock);
     }
 }

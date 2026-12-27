@@ -3,6 +3,8 @@ package ie.teodor.fplscout.persistence;
 import static org.springframework.data.mongodb.core.query.Criteria.where;
 import static org.springframework.data.mongodb.core.query.Query.query;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 import org.slf4j.Logger;
@@ -12,6 +14,7 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Repository;
 
 import ie.teodor.fplscout.domain.FixtureSnapshot;
+import ie.teodor.fplscout.domain.GameweekSnapshot;
 import ie.teodor.fplscout.domain.PlayerMatchStat;
 import ie.teodor.fplscout.domain.PlayerSnapshot;
 import ie.teodor.fplscout.domain.TeamMatchStat;
@@ -30,21 +33,33 @@ public class MongoGameweekViews {
         this.mongo = mongo;
     }
 
-    /** Empty when the gameweek has no complete snapshot or the season has no scoring rules yet. */
+    /** The view of a stored snapshot. Empty when it is missing or incomplete, or there are no scoring rules yet. */
     public Optional<GameweekView> load(String season, int gameweek) {
-        FixtureSnapshot fixtures = mongo.findOne(query(where("season").is(season).and("gameweek").is(gameweek)),
-                FixtureSnapshot.class, SnapshotStore.FIXTURES);
-        ScoringRulesDocument rules = mongo.findById(season, ScoringRulesDocument.class);
-        // An empty list means that no fixtures copy was available, not that nobody plays.
-        if (fixtures == null || fixtures.matches().isEmpty() || rules == null) {
-            log.warn("There is no view of gameweek {}: fixture list {}, scoring rules {}", gameweek,
-                    fixtures != null && !fixtures.matches().isEmpty(), rules != null);
+        Query ofGameweek = query(where("season").is(season).and("gameweek").is(gameweek));
+        FixtureSnapshot fixtures = mongo.findOne(ofGameweek, FixtureSnapshot.class, SnapshotStore.FIXTURES);
+        if (fixtures == null) {
+            log.warn("There is no snapshot of gameweek {}", gameweek);
             return Optional.empty();
         }
-        Query upToThisGameweek = query(where("season").is(season).and("gameweek").lte(gameweek));
-        Query playedBefore = query(where("season").is(season).and("kickoff").lt(fixtures.deadline()));
-        return Optional.of(new InMemoryGameweekView(fixtures, rules.rules(),
-                mongo.find(upToThisGameweek, PlayerSnapshot.class, SnapshotStore.PLAYERS),
+        return load(new GameweekSnapshot(fixtures,
+                mongo.find(ofGameweek, PlayerSnapshot.class, SnapshotStore.PLAYERS)));
+    }
+
+    /** The view of a snapshot that is not stored, together with the stored matches and earlier snapshots. */
+    public Optional<GameweekView> load(GameweekSnapshot snapshot) {
+        FixtureSnapshot fixtures = snapshot.fixtures();
+        ScoringRulesDocument rules = mongo.findById(fixtures.season(), ScoringRulesDocument.class);
+        // An empty list means that no fixtures copy was available, not that nobody plays.
+        if (fixtures.matches().isEmpty() || rules == null) {
+            log.warn("There is no view of gameweek {}: fixture list {}, scoring rules {}", fixtures.gameweek(),
+                    !fixtures.matches().isEmpty(), rules != null);
+            return Optional.empty();
+        }
+        Query earlier = query(where("season").is(fixtures.season()).and("gameweek").lt(fixtures.gameweek()));
+        Query playedBefore = query(where("season").is(fixtures.season()).and("kickoff").lt(fixtures.deadline()));
+        List<PlayerSnapshot> players = new ArrayList<>(snapshot.players());
+        players.addAll(mongo.find(earlier, PlayerSnapshot.class, SnapshotStore.PLAYERS));
+        return Optional.of(new InMemoryGameweekView(fixtures, rules.rules(), players,
                 mongo.find(playedBefore, PlayerMatchStat.class, MatchStatStore.PLAYER_STATS),
                 mongo.find(playedBefore, TeamMatchStat.class, MatchStatStore.TEAM_STATS)));
     }

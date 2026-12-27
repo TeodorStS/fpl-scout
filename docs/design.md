@@ -15,7 +15,7 @@ The plan is buildable, but six things should change before you write code.
 
 ### Assumptions I made instead of asking
 
-- Default horizon is the next 4 fixtures, configurable from 3 to 6.
+- The horizon is always the next 4 fixtures.
 - The backend runs 24/7 on your Hetzner box, so scheduled jobs never miss a deadline.
 - Read-only public site: no accounts, no FPL login, no manager team import in v1.
 - Non-commercial, and you write ingestion and scoring yourself. This doc gives signatures and reasoning only.
@@ -49,7 +49,7 @@ ie.teodor.fplscout
 2. **FplClient** fetches `bootstrap-static`, `fixtures` and per-gameweek stats. Each raw body is gzipped into `raw_responses` before parsing, so a parser bug never loses data.
 3. **Mappers** turn DTOs into domain objects. Strings become numbers here (the API sends xG as a string such as "6.56"), and FPL ids become stable keys.
 4. **Repositories** upsert into Mongo. Every write is idempotent, so re-running a job is safe.
-5. **ScoutRunService** runs once per gameweek after the pre-deadline snapshot. It builds a `GameweekView`, calls `ScoutModel.rank`, and stores an immutable `scout_runs` document.
+5. **ScoutJob** builds a `GameweekView` and calls `ScoutModel.rank`. Right after the pre-deadline snapshot it stores a final list, which never changes, and before that a daily early list.
 6. **ScoutController** serves stored runs and filters in memory. A user request never calls the FPL API.
 7. **React (Vite)** calls only your backend. It has to: the FPL API sends no CORS header, so a browser on another domain cannot read it.
 
@@ -83,7 +83,7 @@ public interface Signal {
 
 public interface ScoutModel {
     String version();
-    List<ScoredPlayer> rank(GameweekView view, int horizonFixtures);
+    List<ScoredPlayer> rank(GameweekView view);
 }
 ```
 
@@ -114,7 +114,7 @@ Every document carries `season` (for example "2026-27"), and players and teams a
 | `gameweeks` | gameweek | `season`, `number`, `deadline`, `finished`, `dataChecked` | unique `{season, number}` |
 | `gameweek_snapshots` | player per gameweek | `season`, `gameweek`, `playerCode`, `teamCode`, `position`, `capturedAt`, `deadline`, `source`, `priceTenths`, `ownershipPct`, `status`, `chanceThisGameweek`, `chanceNextGameweek`, `transfersInEvent`, `transfersOutEvent`, `costChangeEvent`, set-piece order, `fplProjectionNext`, `schemaVersion` | unique `{season, gameweek, playerCode}`; `{season, gameweek, position, priceTenths}` |
 | `fixture_snapshots` | gameweek | `season`, `gameweek`, `capturedAt`, `deadline`, `source`, `matches[]` (every unplayed match with its gameweek and kick-off) | unique `{season, gameweek}` |
-| `scout_runs` | gameweek per model version | `season`, `gameweek`, `modelVersion`, `generatedAt`, `horizon`, `picks[]` (score, components, reason) | unique `{season, gameweek, modelVersion}` |
+| `scout_runs` | one early and one final list per gameweek | `season`, `gameweek`, `type` (`EARLY` or `FINAL`), `modelVersion`, `horizonMatches`, `deadline`, `generatedAt`, `dataAsOf`, `picks[]` (score, components, reason, coming matches) | unique `{season, gameweek, type}` |
 | `raw_responses` | API call | `endpoint`, `season`, `gameweek`, `fetchedAt`, `fetchedOn` (UTC day), `sha256`, `bodyGzip` | unique `{endpoint, fetchedOn}`; `{fetchedAt}` |
 | `scoring_rules` | season | `_id` ("2026-27"), `rules` (points per position, thresholds) | `_id` |
 | `suppressed_players` | player who objected | `_id` (the player's `code`), `seasons` (FPL id and club per season), `rawCopiesCleaned` | `_id` |
@@ -126,7 +126,7 @@ Every document carries `season` (for example "2026-27"), and players and teams a
 - **No growing arrays inside the player document.** Embedding 38 weeks of history in `players` is the classic unbounded-array mistake. About 800 players times 38 weeks is roughly 30,000 small documents a season, which is nothing.
 - **Snapshots store what was knowable, not what happened.** Price, ownership and status as they stood before the deadline. Results live in `player_match_stats`. Keeping the two apart is what stops leakage later.
 - **Store money as integer tenths** (`now_cost` 75 means £7.5m). Convert at the API boundary only.
-- **`scout_runs` is append-only.** Never update a past run. It is your timestamped proof of what the model said before the matches.
+- **A final list in `scout_runs` is never changed.** It is your timestamped proof of what the model said before the matches. The only exception is a player who objects, who is removed. Early lists are made from the daily data, are replaced, and never count in the track record. A final list made after the deadline is marked `late` and does not count either.
 
 ### Taking the weekly snapshot
 
@@ -261,11 +261,11 @@ A small read-only REST API under `/api/v1`, where every response says which seas
 | Endpoint | Returns |
 | --- | --- |
 | `GET /api/v1/scout` | ranked picks for the current gameweek, filtered |
-| `GET /api/v1/scout/runs/{gameweek}` | a past run with realised points beside each pick (the track record) |
-| `GET /api/v1/players/{code}` | one player: snapshot, components, upcoming fixtures |
-| `GET /api/v1/players/{code}/matches` | his match rows this season |
-| `GET /api/v1/backtest/summary` | stored backtest metrics per model version |
-| `GET /api/v1/meta` | season, current gameweek, next deadline, last snapshot time, model version |
+| `GET /api/v1/scout/runs/{gameweek}` | milestone 7: a past run with realised points beside each pick (the track record) |
+| `GET /api/v1/players/{code}` | one player from the current list, with the rank in the position |
+| `GET /api/v1/players/{code}/matches` | not built; section 12 allows derived numbers only, so decide in milestone 8 |
+| `GET /api/v1/backtest/summary` | milestone 7: stored backtest metrics per model version |
+| `GET /api/v1/meta` | season, gameweek of the current list, next deadline, age of the data, model version |
 
 ### Filters on `/scout`
 
@@ -275,11 +275,14 @@ A small read-only REST API under `/api/v1`, where every response says which seas
 | `maxPrice` | decimal, £m | none | 7.5 means £7.5m; converted to tenths inside |
 | `differential` | boolean | false | true keeps players under the ownership threshold |
 | `maxOwnership` | percent | 10 | only read when `differential=true` |
-| `horizon` | 3 to 6 | 4 | fixtures, not gameweeks |
 | `includeDoubtful` | boolean | false | false hides players flagged doubtful, injured or suspended |
 | `limit` | 1 to 50 | 10 | per request, after filtering |
 
-Invalid values return 400 with a problem-details body naming the parameter. Do not silently clamp.
+Invalid values return 400 with a problem-details body naming the parameter, without repeating the value. Do not silently clamp.
+
+The list always covers the next 4 matches. One stored list can't answer other horizons, so there is no parameter for it.
+
+Until there is a website, the API is reachable only from the server itself.
 
 ### Response shape
 
@@ -288,31 +291,37 @@ Invalid values return 400 with a problem-details body naming the parameter. Do n
   "season": "2026-27",
   "asOfGameweek": 11,
   "horizonFixtures": 4,
-  "modelVersion": "v1.0",
+  "type": "FINAL",
+  "late": false,
+  "modelVersion": "v2.0",
+  "deadline": "2026-11-13T18:30:00Z",
+  "generatedAt": "2026-11-13T17:30:05Z",
   "dataAsOf": "2026-11-13T17:30:00Z",
   "stale": false,
+  "source": "Calculated by FPL Scout from public Fantasy Premier League data",
+  "disclaimer": "Not affiliated with the Premier League. Projections can be wrong.",
+  "total": 137,
   "picks": [
     {
       "rank": 1,
-      "player": { "code": 123456, "name": "Example", "team": "EXA", "position": "MID" },
+      "player": { "code": 123456, "name": "Example", "team": { "name": "Example FC", "shortName": "EXA" }, "position": "MID" },
       "price": 6.5,
       "ownershipPct": 4.2,
       "score": 1.84,
       "projectedPoints": 21.3,
       "components": {
-        "minutesSecurity": 0.93,
-        "attackPer90": 0.48,
-        "fixtureMultiplier": 1.12,
-        "cleanSheetProbability": 0.31,
-        "value": 5.1,
-        "momentum": 0.4
+        "value": { "value": 5.1, "percentile": 97 },
+        "momentum": { "value": 0.4, "percentile": 55 },
+        "minutesSecurity": { "value": 0.93, "percentile": 88 },
+        "attackPer90": { "value": 2.1, "percentile": 91 },
+        "fixtureMultiplier": { "value": 1.12, "percentile": 71 }
       },
       "reason": {
-        "summary": "Started the last 5, top 10% of midfielders for xG+xA per 90, and 3 of the next 4 opponents concede above average.",
-        "drivers": ["MINUTES_SECURE", "UNDERLYING_ATTACK", "GOOD_FIXTURES"],
-        "warnings": ["PRICE_RISING"]
+        "summary": "Is projected 5.1 points more than is usual for the price over the next 4 matches, gets better chances to score or assist than 91% of the midfielders who usually start and is expected to play 93% of the minutes.",
+        "drivers": ["GOOD_VALUE", "UNDERLYING_ATTACK", "MINUTES_SECURE"],
+        "warnings": ["PRICE_ROSE"]
       },
-      "upcoming": [ { "opponent": "ABC", "home": true, "gameweek": 12 } ]
+      "upcoming": [ { "gameweek": 11, "opponent": { "name": "Another FC", "shortName": "ABC" }, "home": true, "difficulty": "EASIER" } ]
     }
   ]
 }
@@ -321,8 +330,11 @@ Invalid values return 400 with a problem-details body naming the parameter. Do n
 ### Design notes
 
 - **`reason` is generated by rules, not written by hand or by an LLM.** `ReasonBuilder` takes the two or three components where the player ranks highest within his position and fills a template. Keep both the codes (`drivers`) and the sentence: codes are testable and the UI can turn them into badges.
+- **Drivers:** `MINUTES_SECURE`, `UNDERLYING_ATTACK`, `GOOD_FIXTURES`, `CLEAN_SHEETS`, `GOOD_VALUE`, `PENALTY_TAKER`. **Warnings:** `DOUBTFUL`, `INJURED`, `SUSPENDED`, `UNAVAILABLE`, `NO_MATCH_THIS_GAMEWEEK`, `PRICE_ROSE`, `PRICE_FELL`.
+- **Components** carry a percentile among the likely starters in the position, because 0.48 alone means little. One that is unknown or doesn't fit the position is left out.
+- **An unknown value for the price counts as average.** Very expensive players have too few others to compare with.
 - **Always include `warnings`.** A pick with a 75% fitness flag or a blank fixture in the window must say so. A scout that hides its doubts is the thing an interviewer will poke at.
-- **`stale: true`** when the last successful snapshot is older than the current deadline window. Serve the old data with the flag; do not return an error because the upstream is down.
+- **`stale: true`** when the data is older than 30 hours, so when a daily fetch was missed. Serve the old data with the flag; do not return an error because the upstream is down.
 - **Filters run on the stored run**, so filtering never changes anyone's score. Rank is recomputed within the filtered list.
 - **Player key in URLs is `code`**, so links survive season rollover.
 
@@ -543,7 +555,7 @@ The algorithm needs three new collections and more fields in two existing ones. 
 | `fixture_snapshots` | new, or a field on snapshots | the fixture list as known before each deadline (which gameweek each fixture sat in) | honest backtests of doubles and blanks | **No** |
 | `team_match_stats` | new, derived | per team per fixture: goals for and against, xG for and against, home flag, kickoff | stage 1 | Yes, by summing player rows |
 | `team_ratings` | not stored, recomputed in milliseconds | season, gameweek, attack, defence, home advantage, league mean, model version | stages 1, 4, reason text | Yes, recomputed |
-| `predictions` | new, append-only | per player per fixture per run: pStart, p60, expMinutes, expected goals, assists, clean sheet probability, bonus, defensive contribution, expected points, model version, generated time | calibration, track record | **No.** A prediction written after the match proves nothing |
+| `predictions` | new, append-only | per player per fixture of every final list: chances of starting, playing and reaching 60 minutes, expected minutes, goals, assists, clean sheet probability, both clubs' expected goals, bonus, defensive contribution, expected points, model version, generated time. Unique `{season, gameweek, playerCode, fixtureId}` | calibration, track record | **No.** A prediction written after the match proves nothing |
 | `model_params` | in code until milestone 7 (`ModelParameters`) | per model version: decay rates, prior strengths, bonus coefficients, calibration a and b, which seasons they were tuned on | reproducibility | n/a |
 | `scoring_rules` | config per season | points per goal by position, clean sheet points, thresholds for defensive contribution, bonus rules version | stage 5 | n/a |
 

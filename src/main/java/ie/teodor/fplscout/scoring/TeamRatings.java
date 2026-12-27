@@ -12,9 +12,24 @@ import java.util.Map;
 public record TeamRatings(double averageGoals, double homeFactor, Map<Integer, Double> attack,
         Map<Integer, Double> defence) {
 
-    /** Expected goals of a club in one match. A club without matches, such as code 0, counts as average. */
+    /** Not a real club code, so both of its ratings are 1. */
+    static final int AVERAGE = 0;
+
+    /** Expected goals of a club in one match. A club without matches counts as average. */
     public double expectedGoals(int teamCode, int opponentCode, boolean home) {
         return averageGoals * attack.getOrDefault(teamCode, 1.0) * defence.getOrDefault(opponentCode, 1.0)
                 * (home ? homeFactor : 1);
+    }
+
+    /** What an average opponent creates against this club, over as many home as away matches. */
+    double usualOpponentGoals(int teamCode) {
+        return (expectedGoals(AVERAGE, teamCode, true) + expectedGoals(AVERAGE, teamCode, false)) / 2;
+    }
+
+    /** How a match against this opponent looks for an average club. */
+    Difficulty difficulty(int opponentCode, boolean home, double clearDifference) {
+        double margin = expectedGoals(AVERAGE, opponentCode, home) - expectedGoals(opponentCode, AVERAGE, !home);
+        return margin > clearDifference ? Difficulty.EASIER
+                : margin < -clearDifference ? Difficulty.HARDER : Difficulty.AVERAGE;
     }
 }

@@ -20,6 +20,11 @@ package ie.teodor.fplscout.scoring;
  * @param ownGoalShare        share of goals that no player of the club scores
  * @param likelyStarter       share of 90 expected minutes from which a player belongs to the comparison group
  * @param minimumMatches      matches needed before a signal about the player has a value
+ * @param horizonMatches      how many coming matches a list looks at
+ * @param projectionWeight    share of the projected points in the score
+ * @param valueWeight         share of the value for the price
+ * @param momentumWeight      share of the transfer momentum
+ * @param clearDifference     goals by which a match must favour one side before it counts as easier or harder
  */
 public record ModelParameters(
         String version,
@@ -38,11 +43,16 @@ public record ModelParameters(
         double doubtFade,
         double ownGoalShare,
         double likelyStarter,
-        int minimumMatches
+        int minimumMatches,
+        int horizonMatches,
+        double projectionWeight,
+        double valueWeight,
+        double momentumWeight,
+        double clearDifference
 ) {
 
     public static final ModelParameters DEFAULT = new ModelParameters("v2.0", 0.7, 90, 3, 1.4, 1.15, 20, 8, 0.8,
-            0.3, 2, 6, 5, 0.5, 0.03, 0.5, 3);
+            0.3, 2, 6, 5, 0.5, 0.03, 0.5, 3, 4, 0.70, 0.25, 0.05, 0.4);
 
     /** Between 0 and 1, for something that happened this many days ago. */
     double timeWeight(double daysAgo) {

@@ -30,6 +30,7 @@ public class DataCollector {
     private final ReferenceSync referenceSync;
     private final SnapshotRebuild snapshotRebuild;
     private final MatchStatSync matchStatSync;
+    private final ScoutJob scoutJob;
     private final RetentionJob retention;
     private final AlertClient alerts;
     private final Clock clock;
@@ -39,13 +40,14 @@ public class DataCollector {
 
     public DataCollector(JobRunner jobs, PlayerRemoval playerRemoval, RawArchiveJob archive,
             ReferenceSync referenceSync, SnapshotRebuild snapshotRebuild, MatchStatSync matchStatSync,
-            RetentionJob retention, AlertClient alerts, Clock clock) {
+            ScoutJob scoutJob, RetentionJob retention, AlertClient alerts, Clock clock) {
         this.jobs = jobs;
         this.playerRemoval = playerRemoval;
         this.archive = archive;
         this.referenceSync = referenceSync;
         this.snapshotRebuild = snapshotRebuild;
         this.matchStatSync = matchStatSync;
+        this.scoutJob = scoutJob;
         this.retention = retention;
         this.alerts = alerts;
         this.clock = clock;
@@ -66,8 +68,11 @@ public class DataCollector {
         jobs.run("Reference sync", referenceSync::run);
         boolean snapshotsComplete = jobs.run("Snapshots", snapshotRebuild::run);
         report(now.toLocalDate(), archivedToday, snapshotsComplete);
-        // Last, because the first run takes a quarter of an hour.
+        // After the report, because the first run takes a quarter of an hour.
         jobs.run("Match stats", matchStatSync::run);
+        // After the match stats, which the lists are made from.
+        jobs.run("Final list", scoutJob::finalList);
+        jobs.run("Early list", scoutJob::earlyList);
         jobs.run("Retention", retention::run);
     }
 

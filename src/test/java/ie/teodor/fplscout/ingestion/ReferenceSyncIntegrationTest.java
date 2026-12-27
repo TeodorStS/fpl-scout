@@ -339,8 +339,12 @@ class ReferenceSyncIntegrationTest {
         SnapshotRebuild noSnapshots = mock();
         MatchStatSync noMatchStats = mock();
         when(noSnapshots.run()).thenReturn(JobResult.NOTHING_TO_DO);
+        ScoutJob noLists = mock();
         when(noMatchStats.run()).thenReturn(JobResult.NOTHING_TO_DO);
-        new DataCollector(jobs, removal, archive, sync, noSnapshots, noMatchStats, retention, mock(), clock).collect();
+        when(noLists.finalList()).thenReturn(JobResult.NOTHING_TO_DO);
+        when(noLists.earlyList()).thenReturn(JobResult.NOTHING_TO_DO);
+        new DataCollector(jobs, removal, archive, sync, noSnapshots, noMatchStats, noLists, retention, mock(),
+                clock).collect();
     }
 
     private void serve(FplEndpoint endpoint, JsonNode body) {

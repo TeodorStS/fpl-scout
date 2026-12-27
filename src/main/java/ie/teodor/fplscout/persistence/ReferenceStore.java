@@ -4,8 +4,10 @@ import static org.springframework.data.mongodb.core.query.Criteria.where;
 import static org.springframework.data.mongodb.core.query.Query.query;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.data.mongodb.core.BulkOperations;
 import org.springframework.data.mongodb.core.BulkOperations.BulkMode;
@@ -18,7 +20,7 @@ import ie.teodor.fplscout.domain.ReferenceData;
 import ie.teodor.fplscout.domain.ScoringRules;
 
 /**
- * Writes reference data. Each document is found by its unique key and replaced, or inserted if it is
+ * Reads and writes reference data. Each document is found by its unique key and replaced, or inserted if it is
  * new, so saving the same data twice changes nothing. Nothing is deleted except suppressed players.
  */
 @Repository
@@ -51,6 +53,16 @@ public class ReferenceStore {
 
     public void saveScoringRules(String season, ScoringRules rules) {
         mongo.save(new ScoringRulesDocument(season, rules));
+    }
+
+    public List<TeamDocument> teams(String season) {
+        return mongo.find(query(where("season").is(season)), TeamDocument.class);
+    }
+
+    /** By player code. */
+    public Map<Integer, String> playerNames(String season) {
+        return mongo.find(query(where("season").is(season)), PlayerDocument.class).stream()
+                .collect(Collectors.toMap(PlayerDocument::code, PlayerDocument::webName));
     }
 
     /** One bulk request per collection instead of hundreds of single ones. */
