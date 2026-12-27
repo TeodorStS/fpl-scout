@@ -10,13 +10,15 @@ Tested on 2025/26, a season the model had never seen. Real points per pick over 
 
 | Method | Points per pick | 95% range of the model's lead |
 | --- | --- | --- |
-| **FPL Scout** | **14.99** | |
-| The most transferred-in players | 14.98 | -0.61 to 0.63 |
-| Best points per game | 14.84 | -0.76 to 1.11 |
-| Best form | 13.98 | 0.45 to 1.63 |
-| A random starter at a similar price | 12.41 | 1.68 to 3.55 |
+| **FPL Scout** | **15.41** | |
+| The most transferred-in players | 14.98 | -0.11 to 0.98 |
+| Best points per game | 14.84 | -0.26 to 1.42 |
+| Best form | 13.98 | 0.85 to 2.03 |
+| A random starter at a similar price | 12.39 | 2.06 to 3.97 |
 
-So it clearly beats form and random picks, and is level with points per game and the crowd. How this was measured, and its limits, are in [the backtest notes](docs/notes/milestone-7.md).
+So it clearly beats form and random picks. It is also ahead of points per game and the crowd, but that lead could be luck.
+
+This is the second run of the test. In the first one (14.99 points per pick) a gap in the 2024/25 data was read as zero. That was repaired without changing any setting. How this was measured, and its limits, are in [the backtest notes](docs/notes/milestone-7.md).
 
 ## How it works
 

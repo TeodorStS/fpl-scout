@@ -256,7 +256,7 @@ Rule changes make seasons unequal: defensive contribution points only exist from
 
 ### Result (27 December 2026, model v2.1)
 
-On 2025/26 the model's picks got 1.0 points more over four matches than form picks (95% range 0.5 to 1.6) and 2.6 more than random starters (1.7 to 3.6). Points per game (+0.2, range -0.8 to +1.1) and the crowd (0.0, range -0.6 to +0.6) were as good as the model. One match ahead its RMSE was 1.96 against 2.10 for the last-5 average. All tables are in `docs/notes/milestone-7.md`.
+On 2025/26 the model's picks got 1.4 points more over four matches than form picks (95% range 0.9 to 2.0) and 3.0 more than random starters (2.1 to 4.0). The leads over points per game (+0.6, range -0.3 to +1.4) and the crowd (+0.4, range -0.1 to +1.0) could be luck. One match ahead its RMSE was 1.95 against 2.10 for the last-5 average. This was the second run, with the same settings: in the first one (+1.0 on form, level with the other two) missing defensive counts of 2024/25 were read as zero. All tables are in `docs/notes/milestone-7.md`.
 
 Source for the archive lookahead note: [vaastav archive documentation index](https://docsearch.algolia.com/mcp/docs/repo/vaastav/fantasy-premier-league)
 

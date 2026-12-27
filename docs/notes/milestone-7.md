@@ -16,31 +16,47 @@ Model v2.1 on 2025/26, a season that had no part in making it. For gameweeks 6 t
 
 | Method | Points per pick | The model got more by | 95% range |
 | --- | --- | --- | --- |
-| **Model** | **14.99** | | |
-| Crowd (most net transfers in) | 14.98 | 0.02 | -0.61 to 0.63 |
-| Points per game | 14.84 | 0.15 | -0.76 to 1.11 |
-| Form (last 4 matches) | 13.98 | 1.01 | 0.45 to 1.63 |
-| Random starter at a similar price | 12.41 | 2.58 | 1.68 to 3.55 |
+| **Model** | **15.41** | | |
+| Crowd (most net transfers in) | 14.98 | 0.43 | -0.11 to 0.98 |
+| Points per game | 14.84 | 0.57 | -0.26 to 1.42 |
+| Form (last 4 matches) | 13.98 | 1.43 | 0.85 to 2.03 |
+| Random starter at a similar price | 12.39 | 3.02 | 2.06 to 3.97 |
 
-**In plain words: the model clearly beats form and blind picking. It does not clearly beat points per game or the crowd.** For those two the range includes zero, so the small lead could be luck.
+**In plain words: the model clearly beats form and blind picking. It does not clearly beat points per game or the crowd.** For those two the range includes zero, so the lead could be luck.
+
+### Why there were two runs
+
+The plan was to run this test once. These numbers are from a second run, because the review of the first one found a mistake. The archive of 2024/25 has no counts of defensive actions, and the code read the gap as zero. In the test of 2025/26 defenders and midfielders therefore got too few projected defensive points. Now a season without counts is ignored for that one rate, and a test checks it. No setting was changed between the runs.
+
+| Method | First run, with the mistake | Second run |
+| --- | --- | --- |
+| **Model** | 14.99 | **15.41** |
+| Crowd | 14.98 | 14.98 |
+| Points per game | 14.84 | 14.84 |
+| Form | 13.98 | 13.98 |
+| Random starter | 12.41 | 12.39 |
+
+In the first run the model's lead over the crowd was 0.02 (-0.61 to 0.63) and over points per game 0.15 (-0.76 to 1.11). A second look at a test season is weaker proof than a first one, so the live lists of 2026/27 matter even more. The full first result is in Git, in commit `ae3cfdb`.
+
+### In more detail
 
 By position, in points per pick:
 
 | Position | Model | Points per game | Crowd | Form | Random starter |
 | --- | --- | --- | --- | --- | --- |
 | Goalkeepers | 13.73 | 12.23 | 13.44 | 12.71 | 11.70 |
-| Defenders | 15.06 | 14.01 | 14.80 | 13.42 | 12.06 |
-| Midfielders | 15.07 | 15.54 | 15.91 | 14.41 | 12.75 |
-| Forwards | 16.11 | 17.58 | 15.76 | 15.40 | 13.13 |
+| Defenders | 15.53 | 14.01 | 14.80 | 13.42 | 11.98 |
+| Midfielders | 16.23 | 15.54 | 15.91 | 14.41 | 12.73 |
+| Forwards | 16.15 | 17.58 | 15.76 | 15.40 | 13.15 |
 
-It is best for goalkeepers and defenders, where the opponent matters most. For forwards, points per game did better, and for midfielders both points per game and the crowd did. None of these three leads is clear.
+The model has the highest number for goalkeepers, defenders and midfielders. Its lead over points per game is clear only for goalkeepers and defenders, and no lead over the crowd is clear. For forwards, points per game did better, though not clearly.
 
 - **The whole ranking:** the order of all starters matched the real one better than any simple method did. The rank correlation is 0.29, against 0.24 for points per game, 0.18 for form and 0.13 for the crowd. 1 would be perfect and 0 is chance, so football stays hard to predict.
-- **One match ahead:** the typical error (RMSE) is 1.96 points, against 2.10 for the average of the last five matches.
+- **One match ahead:** the typical error (RMSE) is 1.95 points, against 2.10 for the average of the last five matches.
 - **The chances are honest:** clubs with a projected clean sheet chance of 30% to 40% kept one in 32% of the matches. Players with a projected chance of starting of 80% to 90% started in 86%.
 - **Big scores are not foreseen:** when a player got 5 points or more, the model had projected about 5 fewer. An average can't predict a hat-trick.
 
-The breakout flags of the design document change nothing in the model. Only one was clearly different from zero: players who had just become starters got 1.2 points *fewer* than projected. So no flag was added to the score.
+The breakout flags of the design document change nothing in the model. Only one was clearly different from zero: players who had just become starters got 1.1 points *fewer* than projected. So no flag was added to the score.
 
 ## The classes
 
@@ -80,7 +96,7 @@ The breakout flags of the design document change nothing in the model. Only one 
 
 **How do you know that it works?** Two tests. The *poison test* changes everything after gameweek 12 to nonsense and checks that the picks of gameweek 12 stay exactly the same. The *perfect model test* gives a fake model the real points and checks that it comes out near perfect. If it didn't, the measuring would be wrong.
 
-**Why was 2025/26 used only once?** If you try settings until the test looks good, the test no longer proves anything. The settings were committed and pushed first, and the commit with the result came after. Nothing was changed because of the result. A test fails the build if the settings ever list the test season.
+**Why should 2025/26 be used only once?** If you try settings until the test looks good, the test no longer proves anything. The settings were committed and pushed first, and the commit with the result came after. It was run again only to repair a mistake, as explained above, and no setting was changed because of a result. A test fails the build if the settings ever list the test season.
 
 **What does the 95% range mean?** The replay has only 30 gameweeks, so luck matters. The program draws gameweeks at random 10,000 times and looks at how much the average moves (a bootstrap). It draws runs of four gameweeks, because neighbours look ahead to the same matches.
 
