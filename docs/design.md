@@ -666,7 +666,7 @@ The first five rows are from the Premier League website terms. The last three ar
 | No unauthorised access or denial of service | About 1 request per second with backoff, a `User-Agent` that names the project and a contact email, and stop if asked |
 | Game terms 28(d): no automated extraction of data, also not for free projects | **This is not solved.** The app does collect automatically. Teodor asked the Premier League for permission in writing on 27 December 2026. Until there is an answer the site stays private, and a no means that collecting stops |
 | Game terms 28(b): no commercial use of the game's information | The same as above: free forever |
-| Game terms 29: the league claims the rights to the game's data | No raw data is republished, only our own calculations |
+| Game terms 29: the league claims the rights to the game's data | No copies of FPL's answers are republished. The website does show prices, ownership and real points beside our own calculations |
 
 ### Three decisions to make before milestone 1 ships
 

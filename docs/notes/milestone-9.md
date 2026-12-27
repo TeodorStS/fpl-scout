@@ -20,6 +20,8 @@ docker compose up --build -> MongoDB in memory, filled by demo/made-up-data.js -
 
 - **`OldPlayerData`** (new) deletes match rows, snapshots, lists and predictions older than 2 years. A season's names go when the whole season is that old, because newer rows still need them. It is one class over several collections, so there is one place to read what gets deleted.
 - **`RetentionJob`** now calls it, beside the 12 months for raw copies. The first deletion will be in August 2028 at the earliest.
+- **`DataCleaner`** (new) does the deleting while collecting is switched off. Before, switching it off would also have stopped every deletion. Only one of `DataCleaner` and `DataCollector` exists at a time.
+- **`RawCopyCleaner`** (new) removes newly banned fields from copies that are stored already. The review found that FPL also sends birth dates, a country code and the date a player joined the club. Nobody needs them, so `RawBodySanitiser` now removes them, and this cleans the older copies once. Each copy remembers which rules it was cleaned with.
 - **What stays:** club results, which aren't about a person, and the list of players who objected, which must keep working.
 
 ## Backups
@@ -38,7 +40,7 @@ The snapshots can't be fetched again, so a broken disk would lose them for good.
 
 ## Setting up the backups
 
-1. **Make the keys on your laptop.** Install `age` (`winget install FiloSottile.age`), then run `age-keygen -o fplscout-key.txt`. Put the whole file into your password manager. The line `Public key: age1...` goes to the server.
+1. **Make the keys on your laptop.** Install `age` (`winget install FiloSottile.age`), then run `age-keygen -o fplscout-key.txt`. Put the whole file into your password manager. The line `Public key: age1...` goes to the server. Check that the password manager has saved it, then delete the file from the laptop.
 2. **On Healthchecks.io**, add a second check: period 1 day, grace time 3 hours. Copy its address.
 3. **On the server:**
 
@@ -69,7 +71,7 @@ The snapshots can't be fetched again, so a broken disk would lose them for good.
 
 1. On the laptop: `age -d -i fplscout-key.txt -o backup.dump newest.dump.age`, then `scp backup.dump USER@SERVER:`
 2. On the server, to see that it works: `restore.sh backup.dump practice`
-3. For real: stop the app with `docker compose stop app`, run `restore.sh backup.dump live`, and start it with `docker compose up -d app`.
+3. For real: run `backup.sh` first, if the database still answers, so that nothing gets lost. Then stop the app with `docker compose stop app`, run `restore.sh backup.dump live`, and start it with `docker compose up -d app`.
 4. Delete `backup.dump` in both places, because it isn't encrypted.
 
 On a new server, create the database and its user first, as in [the notes of milestone 1](milestone-1.md). A backup holds the data and not the users. Then add the codes of players who objected from your own note, in case the backup is older.
@@ -80,7 +82,8 @@ Four short pages in `docs/privacy`: [the record of processing](../privacy/record
 
 ## Tests
 
-- **Java:** old player data is deleted, newer data and the list of objections stay, exactly at the limit.
+- **Java:** deleting goes on while collecting is off; old player data is deleted, newer data and the list of objections stay, exactly at the limit.
+- **Copies with birth dates** are cleaned once.
 - **A player who comes back with an old backup** is removed again.
 - **Backup:** encrypted, unreadable for others, the same content after a restore, a player who objected later is still on the list.
 - **GitHub Actions** has three new jobs: the demo from a clean copy, the Java tests with only Docker, and the backup.

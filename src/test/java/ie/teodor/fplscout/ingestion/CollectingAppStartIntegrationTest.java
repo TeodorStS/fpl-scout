@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -27,6 +28,8 @@ class CollectingAppStartIntegrationTest {
     @Autowired
     DataCollector collector;
     @Autowired
+    ObjectProvider<DataCleaner> cleaner;
+    @Autowired
     DeadlineCapture capture;
     @Autowired
     ThreadPoolTaskScheduler scheduler;
@@ -36,6 +39,8 @@ class CollectingAppStartIntegrationTest {
     @Test
     void anFplFailureDoesNotStopTheApp() {
         assertThat(collector).isNotNull();
+        // The collector deletes too, so the two never run side by side.
+        assertThat(cleaner.getIfAvailable()).isNull();
         assertThat(rawResponses.count()).isZero();
     }
 

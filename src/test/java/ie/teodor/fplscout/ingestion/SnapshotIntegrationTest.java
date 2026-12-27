@@ -1,6 +1,7 @@
 package ie.teodor.fplscout.ingestion;
 
 import static ie.teodor.fplscout.TestData.savedResponse;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -10,6 +11,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.data.mongodb.core.query.Criteria.where;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -81,6 +83,8 @@ class SnapshotIntegrationTest {
     SuppressedPlayerFilter filter;
     @Autowired
     PlayerRemoval removal;
+    @Autowired
+    DataCleaner cleaner;
     @Autowired
     RawBodySanitiser sanitiser;
     @Autowired
@@ -327,6 +331,23 @@ class SnapshotIntegrationTest {
     }
 
     @Test
+    void copiesFromBeforeAFieldWasBannedAreCleanedOnce() {
+        long copies = rawResponses.count();
+        String old = "{\"elements\":[{\"id\":1,\"birth_date\":\"1999-01-01\",\"region\":73,\"now_cost\":75}]}";
+        RawResponseDocument copy = rawResponses.insert(RawResponseDocument.of("bootstrap-static", "2026-27", 1,
+                deadline.minus(Duration.ofDays(30)), old.getBytes(UTF_8)));
+        mongo.updateFirst(new Query(where("_id").is(copy.id())), new Update().unset("cleanedWith"), "raw_responses");
+        RawCopyCleaner copyCleaner = new RawCopyCleaner(rawResponses, sanitiser);
+
+        assertThat(copyCleaner.run().counts()).containsEntry("rawCopiesCleanedAgain", 1);
+        assertThat(copyCleaner.run()).isEqualTo(JobResult.NOTHING_TO_DO);
+
+        assertThat(new String(rawResponses.findById(copy.id()).orElseThrow().body(), UTF_8))
+                .isEqualTo("{\"elements\":[{\"id\":1,\"now_cost\":75}]}");
+        assertThat(rawResponses.count()).isEqualTo(copies + 1);
+    }
+
+    @Test
     void newCopiesAreStoredWithoutASuppressedPlayer() {
         mongo.insert(new SuppressedPlayerDocument(HAALAND));
         removal.run();
@@ -386,6 +407,27 @@ class SnapshotIntegrationTest {
         // The season isn't over, so its names stay. An objection never expires.
         assertThat(mongo.count(new Query(), "players")).isPositive();
         assertThat(suppressedPlayers.codes()).containsExactly(SAKA);
+    }
+
+    @Test
+    void deletingGoesOnWhileCollectingIsOff() {
+        checkAt(Duration.ofMinutes(60));
+        mongo.insert(new Document("season", "2026-27").append("playerCode", HAALAND).append("fixtureId", 1)
+                .append("kickoff", deadline), "player_match_stats");
+        mongo.insert(new SuppressedPlayerDocument(HAALAND));
+        rawResponses.insert(RawResponseDocument.of("fixtures", "2024-25", null,
+                Instant.now().minus(Duration.ofDays(400)), savedResponse("fixtures.json")));
+        long copies = rawResponses.count();
+
+        // The app of this test runs with collecting off, so this is the bean that such an app has.
+        cleaner.clean();
+
+        assertThat(players()).hasSize(4).noneMatch(row -> row.playerCode() == HAALAND);
+        assertThat(copiesNamingHaaland()).isEmpty();
+        assertThat(mongo.count(new Query(), "player_match_stats")).isZero();
+        assertThat(mongo.count(new Query(where("code").is(HAALAND)), "players")).isZero();
+        assertThat(mongo.count(new Query(), "players")).isEqualTo(4);
+        assertThat(rawResponses.count()).isEqualTo(copies - 1);
     }
 
     @Test

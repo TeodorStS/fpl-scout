@@ -146,8 +146,8 @@ The app reads its settings from environment variables:
 
 - **Source:** the public Fantasy Premier League API. Past seasons come from [vaastav/Fantasy-Premier-League](https://github.com/vaastav/Fantasy-Premier-League) and are not part of this repository.
 - **Permission:** the [terms of the FPL game](https://fantasy.premierleague.com/help/terms) don't allow collecting data automatically without permission. I asked the Premier League in writing on 27 December 2026 and have no answer yet. Until then the site is private, and if the answer is no, collecting stops.
-- **Free and non-commercial.** No ads, no badges, no player photos, and no raw data is passed on.
-- **Personal data:** the text of injury news is never stored, only whether a player is fit to play. Exact copies are deleted after 12 months and other player data after 2 years. A player who objects is removed everywhere.
+- **Free and non-commercial.** No ads, no badges, no player photos, and FPL's answers are not passed on. The website shows a player's price, ownership and points beside our own calculations.
+- **Personal data:** injury news texts and birth dates are never stored, only whether a player is fit to play. Exact copies are deleted after 12 months and other player data after 2 years, names with the end of their season. A player who objects is removed at once, and from the encrypted backups on the server within 14 days.
 - **Visitors:** no accounts, cookies or analytics.
 - **Papers:** [record of processing](docs/privacy/record-of-processing.md), [legitimate interests](docs/privacy/legitimate-interests.md), [if a player objects](docs/privacy/player-objects.md), [if data leaks](docs/privacy/data-leak.md).
 - **The code** has no open-source licence for now. You may read it and run it to try it out, but please ask before you reuse it.

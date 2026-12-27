@@ -11,11 +11,11 @@ What personal data FPL Scout uses, why, and for how long (GDPR Article 30). Last
 | | |
 | --- | --- |
 | Purpose | To compare players for a free game, and to check afterwards how good the comparison was |
-| Data | Name, club, position, price, ownership, match statistics, and whether a player is available, injured, suspended or doubtful |
-| Not stored | The text of injury news, photos, birth dates, contact details |
+| Data | Name, club, position, price, ownership, match statistics, set pieces, whether a player is available, injured, suspended or doubtful, the chance of playing, and our own projections |
+| Not stored | The text of injury news, photos, birth dates, nationality, contact details |
 | Source | The public Fantasy Premier League API |
 | Legal basis | Legitimate interests, Article 6(1)(f). See [legitimate interests](legitimate-interests.md). For the injury words this may not be enough, see below |
-| Who gets it | Nobody while the site is private. The server is rented from Hetzner, which stores the data but doesn't use it |
+| Who gets it | Nobody while the site is private. The server is rented from Hetzner in Nuremberg, Germany, so the data stays in the EU. Hetzner stores it but doesn't use it |
 
 ## Visitors
 
@@ -27,13 +27,13 @@ There are no accounts, cookies or analytics. A visitor's IP address reaches the 
 | --- | --- | --- |
 | Exact copies of FPL's answers | After 12 months | To repair the other data if a mistake is found |
 | Match rows, snapshots, lists and predictions | After 2 years | The model needs this season and the last one |
-| Names | When the whole season is older than 2 years | The rows above need them |
+| Names | When the whole season is older than 2 years, so after almost 3 years at most | The rows above need them |
 | Records of what the app did | After 12 months | To find out why something failed |
 | Backups on the server | After 14 days | Long enough to notice damage |
 | The backup copy on a laptop | When it is replaced, each week | The server's disk can fail |
 | The list of players who objected | Never | It must keep working. It holds only FPL's numbers for the player and the club |
 
-The app deletes by itself every day (`RetentionJob`), and the backup script deletes old backups.
+The app deletes by itself every day, also while collecting is switched off (`RetentionJob`), and the backup script deletes old backups.
 
 ## How it is protected
 
@@ -45,5 +45,5 @@ The app deletes by itself every day (`RetentionJob`), and the backup script dele
 ## Open before the site goes public
 
 - Injured and doubtful can be health data. That needs a condition from Article 9 as well, and none is settled yet. The simplest way out is one neutral word, such as "may not play".
-- Which Hetzner region the server is in, and Hetzner's data processing agreement.
+- Hetzner's data processing agreement.
 - A period for server logs, and the name and contact address in the privacy notice.

@@ -25,4 +25,4 @@ Anyone whose data is here can ask to see it, correct it or be left out. The answ
 6. **Copy a new backup to the laptop the next day** and delete the older copy.
 7. **Answer.** Say what was removed, and that encrypted backups on the server are deleted after 14 days.
 
-If the message comes from the Premier League and asks to stop, stop collecting first: set `FPLSCOUT_ARCHIVE_ENABLED` to `false`, start the app again, and then answer.
+If the message comes from the Premier League and asks to stop, stop collecting first: set `FPLSCOUT_ARCHIVE_ENABLED` to `false`, start the app again, and then answer. The app keeps running without calling FPL, and old data and players who object are still deleted.

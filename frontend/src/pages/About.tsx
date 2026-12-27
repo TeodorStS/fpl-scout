@@ -49,7 +49,8 @@ export function About({ meta }: { meta?: Meta }) {
           (Article 6(1)(f) of the GDPR). It never stores the text of injury news, or photos.
         </p>
         <p>
-          Exact copies of the source are deleted after 12 months, and everything else about players after 2 years.
+          Exact copies of the source are deleted after 12 months, and everything else about players
+          after 2 years. Names stay until their whole season is that old, which is almost 3 years at most.
         </p>
         <p>
           If you want to see or correct your data, or want to be left out, write to {contact}. You will get an answer

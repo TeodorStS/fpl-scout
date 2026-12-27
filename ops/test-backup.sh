@@ -50,6 +50,10 @@ if BACKUP_CONTAINER=not-there ./backup.sh "$box/settings" 2>/dev/null; then fail
 grep -q '^gameweek_snapshots: 5000$' "$box/practice" || fail "the practice restore is incomplete"
 [[ $(shell 'db.getMongo().getDBNames().join()') == admin,config,fplscout,local ]] || fail "a practice database was left behind"
 
+head -c 50000 "$box/backup.dump" >"$box/half.dump"
+if ./restore.sh "$box/half.dump" practice >/dev/null 2>&1; then fail "half a backup was accepted"; fi
+[[ $(shell 'db.getMongo().getDBNames().join()') == admin,config,fplscout,local ]] || fail "a failed practice left a database behind"
+
 # The disk is damaged, and one more player objected after the backup.
 shell 'db.gameweek_snapshots.deleteMany({ playerCode: { $gt: 100 } }); db.suppressed_players.insertOne({ _id: 8, rawCopiesCleaned: true })' >/dev/null
 ./restore.sh "$box/backup.dump" live >/dev/null

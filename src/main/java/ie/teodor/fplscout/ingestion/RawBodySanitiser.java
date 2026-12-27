@@ -11,12 +11,13 @@ import tools.jackson.databind.cfg.JsonNodeFeature;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
-/** Removes injury text and photo references from an FPL body, at any depth, before it is stored. */
+/** Removes injury text, photo references and private facts from an FPL body, at any depth, before it is stored. */
 @Component
 public class RawBodySanitiser {
 
-    static final Set<String> BANNED_FIELDS =
-            Set.of("news", "news_added", "photo", "scout_news_link", "scout_risks");
+    /** When this grows, raise {@code RawResponseDocument.CLEANING_RULES} too. */
+    static final Set<String> BANNED_FIELDS = Set.of("news", "news_added", "photo", "scout_news_link", "scout_risks",
+            "birth_date", "region", "team_join_date");
 
     /** Decimals are kept digit for digit, so the archive differs from the original only by what was removed. */
     static final JsonMapper MAPPER = JsonMapper.builder()

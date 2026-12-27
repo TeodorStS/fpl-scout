@@ -35,6 +35,11 @@ ask() {
     $CODE"' </dev/null
 }
 
+if [[ $mode == practice ]]; then
+  # Also when something fails halfway, so that no second copy of the data stays behind.
+  trap 'ask "target.dropDatabase(); kept.dropDatabase()" >/dev/null' EXIT
+fi
+
 # Players who objected after this backup was made are only on the current list, so it is put aside first.
 ask 'target.suppressed_players.find().forEach((player) => kept.suppressed_players.replaceOne({ _id: player._id }, player, { upsert: true }))' >/dev/null
 
@@ -53,8 +58,7 @@ ask 'kept.suppressed_players.find().forEach((player) => target.suppressed_player
   target.getCollectionNames().sort().forEach((name) => print(name + ": " + target[name].countDocuments()))'
 
 if [[ $mode == practice ]]; then
-  ask 'target.dropDatabase()' >/dev/null
-  echo "The backup works. The practice database is deleted again."
+  echo "The backup works. The practice database is deleted now."
 else
   echo "Restored. Start the app now: it removes the players on the suppressed list again."
 fi
