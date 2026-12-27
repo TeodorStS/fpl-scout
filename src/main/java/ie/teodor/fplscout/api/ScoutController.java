@@ -22,7 +22,7 @@ public class ScoutController {
 
     private final ScoutService service;
 
-    public ScoutController(ScoutService service) {
+    ScoutController(ScoutService service) {
         this.service = service;
     }
 

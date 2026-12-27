@@ -53,9 +53,14 @@ public class ScoutRunStore {
 
     /** The list to show: of the newest gameweek, and the final one if there is one. */
     public Optional<ScoutRun> latest() {
-        // FINAL comes after EARLY in the alphabet.
-        return Optional.ofNullable(mongo.findOne(new Query()
-                .with(Sort.by(Direction.DESC, "season", "gameweek", "type")).limit(1), ScoutRun.class, RUNS));
+        return Optional.ofNullable(mongo.findOne(newestFirst(), ScoutRun.class, RUNS));
+    }
+
+    /** The same list without its picks, which are large. */
+    public Optional<ScoutRun> latestWithoutPicks() {
+        Query newest = newestFirst();
+        newest.fields().exclude("picks");
+        return Optional.ofNullable(mongo.findOne(newest, ScoutRun.class, RUNS));
     }
 
     /** The final lists of a season that were made in time, newest first. Without their picks, which are large. */
@@ -97,6 +102,11 @@ public class ScoutRunStore {
     public int deletePredictions(Set<Integer> codes) {
         return codes.isEmpty() ? 0 : (int) mongo.remove(query(where("playerCode").in(codes)), PREDICTIONS)
                 .getDeletedCount();
+    }
+
+    private static Query newestFirst() {
+        // FINAL comes after EARLY in the alphabet.
+        return new Query().with(Sort.by(Direction.DESC, "season", "gameweek", "type")).limit(1);
     }
 
     private static Criteria key(String season, int gameweek, Type type) {
