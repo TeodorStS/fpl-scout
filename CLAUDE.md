@@ -19,4 +19,4 @@
 - FPL client: about 1 request per second, backoff on errors, User-Agent naming the project with a contact email (ask me for it).
 - No analytics, cookies, club badges or player photos. Free and non-commercial only.
 - Keep a suppressed_players list keyed by player `code`.
-- Ask me for the retention period for raw_responses and record my answer here. Answer: 12 months (decided 2026-12-23).
+- Ask me for the retention period for raw_responses and record my answer here. Answer: 12 months (decided 2026-12-23). All other player data: 2 years (decided 2026-12-28).

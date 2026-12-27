@@ -49,6 +49,9 @@ export function About({ meta }: { meta?: Meta }) {
           (Article 6(1)(f) of the GDPR). It never stores the text of injury news, or photos.
         </p>
         <p>
+          Exact copies of the source are deleted after 12 months, and everything else about players after 2 years.
+        </p>
+        <p>
           If you want to see or correct your data, or want to be left out, write to {contact}. You will get an answer
           within one month. You can also complain to the <a href="https://www.dataprotection.ie" rel="noreferrer">Data
           Protection Commission</a> in Ireland.

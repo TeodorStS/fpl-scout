@@ -1,0 +1,57 @@
+# A demo on your own computer, with invented players. It never contacts FPL, because collecting is off by default.
+#   docker compose up --build        then open http://localhost:8080
+#   docker compose run --rm tests    runs all Java tests without Java on your computer
+name: fplscout-demo
+
+services:
+  mongo:
+    image: mongo:7
+    # In memory only, so every start has fresh dates and nothing stays behind.
+    tmpfs:
+      - /data/db
+      - /data/configdb
+    volumes:
+      - ./demo/made-up-data.js:/docker-entrypoint-initdb.d/made-up-data.js:ro
+    healthcheck:
+      # By its name in the network: while the data is being inserted, MongoDB answers only on localhost.
+      test: ["CMD", "mongosh", "--quiet", "--host", "mongo", "--eval", "db.hello().ok"]
+      interval: 3s
+      timeout: 10s
+      retries: 40
+
+  app:
+    build: .
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      # No password: only the app can reach this database. The real address is never written into a file.
+      MONGODB_URI: mongodb://mongo/fplscout_demo
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      # The image has no curl, but bash can open a connection by itself.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/8080"]
+      interval: 3s
+      retries: 40
+    mem_limit: 384m
+
+  tests:
+    profiles: [tests]
+    image: maven:3.9-eclipse-temurin-17
+    working_dir: /src
+    command: mvn -B -Dstyle.color=never test
+    environment:
+      TESTCONTAINERS_HOST_OVERRIDE: host.docker.internal
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - .:/src
+      # Keeps the results out of your folder.
+      - /src/target
+      - maven:/root/.m2
+      # The tests start their own MongoDB. This gives them control over Docker, so run only code that you trust.
+      - /var/run/docker.sock:/var/run/docker.sock
+
+volumes:
+  maven:

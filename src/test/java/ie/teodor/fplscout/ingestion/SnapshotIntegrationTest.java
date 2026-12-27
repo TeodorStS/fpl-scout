@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
+import org.bson.Document;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 
 import ie.teodor.fplscout.TestcontainersConfiguration;
 import ie.teodor.fplscout.domain.FixtureSnapshot;
@@ -38,6 +40,7 @@ import ie.teodor.fplscout.fplclient.FplEndpoint;
 import ie.teodor.fplscout.persistence.IngestionRunDocument;
 import ie.teodor.fplscout.persistence.IngestionRunDocument.Status;
 import ie.teodor.fplscout.persistence.IngestionRunRepository;
+import ie.teodor.fplscout.persistence.OldPlayerData;
 import ie.teodor.fplscout.persistence.RawResponseDocument;
 import ie.teodor.fplscout.persistence.RawResponseRepository;
 import ie.teodor.fplscout.persistence.SnapshotStore;
@@ -71,6 +74,8 @@ class SnapshotIntegrationTest {
     @Autowired
     SnapshotStore store;
     @Autowired
+    OldPlayerData oldPlayerData;
+    @Autowired
     SuppressedPlayers suppressedPlayers;
     @Autowired
     SuppressedPlayerFilter filter;
@@ -102,7 +107,8 @@ class SnapshotIntegrationTest {
     void theDailyCopiesOfTheDayBeforeAreStored() {
         // Empties the collections but keeps their indexes.
         Stream.of("raw_responses", "suppressed_players", "gameweeks", "players", "gameweek_snapshots",
-                "fixture_snapshots", "ingestion_runs").forEach(name -> mongo.remove(new Query(), name));
+                "fixture_snapshots", "ingestion_runs", "player_match_stats", "team_match_stats", "scout_runs",
+                "predictions").forEach(name -> mongo.remove(new Query(), name));
         bootstrap = (ObjectNode) json.readTree(savedResponse("bootstrap-static.json"));
         fixtures = (ArrayNode) json.readTree(savedResponse("fixtures.json"));
         deadline = Instant.parse(gameweek11().get("deadline_time").asString());
@@ -301,6 +307,26 @@ class SnapshotIntegrationTest {
     }
 
     @Test
+    void aSuppressedPlayerFromAnOldBackupIsRemovedAgain() {
+        checkAt(Duration.ofMinutes(60));
+        List<PlayerSnapshot> oldRows = players();
+        List<RawResponseDocument> oldCopies = rawResponses.findAll();
+        mongo.insert(new SuppressedPlayerDocument(HAALAND));
+        removal.run();
+
+        // What ops/restore.sh does: the old data is back, and the list says that the copies aren't clean.
+        Stream.of("gameweek_snapshots", "raw_responses").forEach(name -> mongo.remove(new Query(), name));
+        mongo.insert(oldRows, "gameweek_snapshots");
+        rawResponses.insert(oldCopies);
+        mongo.updateMulti(new Query(), new Update().unset("rawCopiesCleaned"), "suppressed_players");
+        assertThat(copiesNamingHaaland()).isNotEmpty();
+        removal.run();
+
+        assertThat(players()).hasSize(4).noneMatch(row -> row.playerCode() == HAALAND);
+        assertThat(copiesNamingHaaland()).isEmpty();
+    }
+
+    @Test
     void newCopiesAreStoredWithoutASuppressedPlayer() {
         mongo.insert(new SuppressedPlayerDocument(HAALAND));
         removal.run();
@@ -315,7 +341,7 @@ class SnapshotIntegrationTest {
     void deletesWhatIsOlderThanTwelveMonthsAndKeepsTheRest() {
         checkAt(Duration.ofMinutes(60));
         clock.now = deadline.minus(Duration.ofDays(1)).atZone(ZoneOffset.UTC).plusMonths(12).toInstant();
-        RetentionJob retention = new RetentionJob(rawResponses, runs, clock);
+        RetentionJob retention = new RetentionJob(rawResponses, runs, oldPlayerData, clock);
         assertThat(retention.run()).isEqualTo(JobResult.NOTHING_TO_DO);
 
         clock.now = clock.now.plusSeconds(1);
@@ -324,6 +350,42 @@ class SnapshotIntegrationTest {
         assertThat(rawResponses.findAll()).extracting(RawResponseDocument::endpoint)
                 .containsExactlyInAnyOrder("deadline-11-bootstrap-static", "deadline-11-fixtures");
         assertThat(players()).hasSize(5);
+    }
+
+    @Test
+    void deletesPlayerDataOlderThanTwoYearsAndKeepsTheRest() {
+        checkAt(Duration.ofMinutes(60));
+        mongo.insert(new SuppressedPlayerDocument(SAKA));
+        Instant old = deadline.minusSeconds(1);
+        for (Instant moment : List.of(old, deadline)) {
+            mongo.insert(new Document("season", "2026-27").append("playerCode", 1).append("fixtureId", moment.hashCode())
+                    .append("kickoff", moment), "player_match_stats");
+            mongo.insert(new Document("season", "2026-27").append("teamCode", 1).append("fixtureId", moment.hashCode())
+                    .append("kickoff", moment), "team_match_stats");
+            mongo.insert(new Document("season", "2026-27").append("gameweek", moment.hashCode())
+                    .append("deadline", moment), "scout_runs");
+            mongo.insert(new Document("season", "2026-27").append("gameweek", moment.hashCode())
+                    .append("generatedAt", moment), "predictions");
+        }
+        mongo.insert(new Document("season", "2025-26").append("number", 38).append("deadline", old), "gameweeks");
+        mongo.insert(new Document("season", "2025-26").append("code", SAKA), "players");
+        RetentionJob retention = new RetentionJob(rawResponses, runs, oldPlayerData, clock);
+
+        clock.now = deadline.atZone(ZoneOffset.UTC).plusYears(2).toInstant();
+        assertThat(retention.run().counts()).containsEntry("matchRowsDeleted", 1).containsEntry("listsDeleted", 1)
+                .containsEntry("oldPredictionsDeleted", 1).containsEntry("namesDeleted", 1)
+                .doesNotContainKey("oldSnapshotRowsDeleted");
+        assertThat(players()).hasSize(5);
+        assertThat(mongo.count(new Query(), "team_match_stats")).isEqualTo(2);
+
+        clock.now = clock.now.plusSeconds(1);
+        assertThat(retention.run().counts()).containsEntry("oldSnapshotRowsDeleted", 5);
+        assertThat(players()).isEmpty();
+        // Without it, the rebuild would make the deleted snapshot again.
+        assertThat(fixtureSnapshots()).hasSize(1);
+        // The season isn't over, so its names stay. An objection never expires.
+        assertThat(mongo.count(new Query(), "players")).isPositive();
+        assertThat(suppressedPlayers.codes()).containsExactly(SAKA);
     }
 
     @Test
