@@ -5,7 +5,9 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.ToDoubleFunction;
+import java.util.stream.Collectors;
 
 import ie.teodor.fplscout.domain.PlayerMatchStat;
 import ie.teodor.fplscout.domain.PlayerSnapshot;
@@ -27,11 +29,17 @@ public class RateModel {
     public RateModel(ModelParameters parameters, GameweekView view) {
         this.parameters = parameters;
         this.players = view.players();
+        // FPL has counted defensive actions since 2025/26. A zero from before that means "not counted".
+        Set<String> seasonsWithDefence = players.stream()
+                .flatMap(player -> view.matchesOf(player.playerCode()).stream())
+                .filter(match -> match.defensiveContribution() > 0).map(PlayerMatchStat::season)
+                .collect(Collectors.toSet());
         for (PlayerSnapshot player : players) {
             Totals own = new Totals();
             for (PlayerMatchStat match : view.matchesOf(player.playerCode())) {
                 double daysAgo = Duration.between(match.kickoff(), view.asOf()).toHours() / 24.0;
-                own.add(match, parameters.weight(daysAgo, match.season().equals(view.season())));
+                own.add(match, parameters.weight(daysAgo, match.season().equals(view.season())),
+                        seasonsWithDefence.contains(match.season()));
             }
             totals.put(player.playerCode(), own);
         }
@@ -47,8 +55,9 @@ public class RateModel {
 
     private double rate(Totals own, Totals average, Stat stat) {
         double prior = parameters.ratePriorNineties();
-        double averageRate = average.nineties == 0 ? 0 : average.sums.get(stat) / average.nineties;
-        return (own.sums.get(stat) + prior * averageRate) / (own.nineties + prior);
+        double averageNineties = average.ninetiesFor(stat);
+        double averageRate = averageNineties == 0 ? 0 : average.sums.get(stat) / averageNineties;
+        return (own.sums.get(stat) + prior * averageRate) / (own.ninetiesFor(stat) + prior);
     }
 
     private Totals averageFor(PlayerSnapshot player) {
@@ -85,6 +94,8 @@ public class RateModel {
     private static class Totals {
 
         private double nineties;
+        /** Only from matches in which FPL counted defensive actions. */
+        private double defensiveNineties;
         private final Map<Stat, Double> sums = new EnumMap<>(Stat.class);
 
         Totals() {
@@ -93,13 +104,19 @@ public class RateModel {
             }
         }
 
-        void add(PlayerMatchStat match, double weight) {
+        double ninetiesFor(Stat stat) {
+            return stat == Stat.DEFENSIVE_ACTIONS ? defensiveNineties : nineties;
+        }
+
+        void add(PlayerMatchStat match, double weight, boolean defenceCounted) {
             nineties += weight * match.minutes() / 90;
+            defensiveNineties += defenceCounted ? weight * match.minutes() / 90 : 0;
             sums.replaceAll((stat, sum) -> sum + weight * stat.of.applyAsDouble(match));
         }
 
         void add(Totals other) {
             nineties += other.nineties;
+            defensiveNineties += other.defensiveNineties;
             sums.replaceAll((stat, sum) -> sum + other.sums.get(stat));
         }
     }

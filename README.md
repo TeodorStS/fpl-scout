@@ -33,7 +33,7 @@ FPL's public data -> raw copies -> players, matches and a snapshot before each d
 - **Player rates:** chances, saves and more per 90 minutes, pulled towards the average while a player has few minutes.
 - **Score:** 70% projected points, 25% value for the price, 5% transfers, compared within the position.
 
-The model is plain Java without Spring or MongoDB. It can only read what was known before a deadline, and tests prove it.
+The model is plain Java without Spring or MongoDB. It can only read the matches, prices and transfers from before a deadline, and tests check that.
 
 ## The API
 
@@ -71,6 +71,6 @@ The app reads its settings from environment variables:
 
 ## Data and fairness
 
-The data comes from the public Fantasy Premier League API. Past seasons for the backtest come from [vaastav/Fantasy-Premier-League](https://github.com/vaastav/Fantasy-Premier-League) and are not part of this repository. Injury news and player photos are never stored, and the app has no cookies and no analytics.
+The data comes from the public Fantasy Premier League API. Past seasons for the backtest come from [vaastav/Fantasy-Premier-League](https://github.com/vaastav/Fantasy-Premier-League) and are not part of this repository. The text of injury news and player photos are never stored, only whether a player is fit to play. The app has no cookies and no analytics.
 
 FPL Scout is free and non-commercial. It is not affiliated with the Premier League or Fantasy Premier League. Projections can be wrong.

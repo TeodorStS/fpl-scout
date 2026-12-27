@@ -33,7 +33,7 @@ By position, in points per pick:
 | Midfielders | 15.07 | 15.54 | 15.91 | 14.41 | 12.75 |
 | Forwards | 16.11 | 17.58 | 15.76 | 15.40 | 13.13 |
 
-It is best for goalkeepers and defenders, where the opponent matters most. For forwards, points per game did better, though not clearly.
+It is best for goalkeepers and defenders, where the opponent matters most. For forwards, points per game did better, and for midfielders both points per game and the crowd did. None of these three leads is clear.
 
 - **The whole ranking:** the order of all starters matched the real one better than any simple method did. The rank correlation is 0.29, against 0.24 for points per game, 0.18 for form and 0.13 for the crowd. 1 would be perfect and 0 is chance, so football stays hard to predict.
 - **One match ahead:** the typical error (RMSE) is 1.96 points, against 2.10 for the average of the last five matches.
@@ -138,4 +138,5 @@ It takes a few seconds and prints the tables. It also writes `src/main/resources
 - It has only the final match dates. A match that was moved later is already on its new date.
 - The first 15 gameweeks of 2022/23 have no xG and no starts, because FPL didn't publish them yet. They are left out.
 - Defensive points exist only since 2025/26, so that part could not be tuned.
+- Last season's matches help in the replay. The live app started in 2026/27, so it has none to use until 2027/28.
 - One season is not proof. The live lists of 2026/27 are the second test.

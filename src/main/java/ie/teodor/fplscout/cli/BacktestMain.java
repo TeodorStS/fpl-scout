@@ -51,6 +51,7 @@ public class BacktestMain {
         int options = args[0].equals("test") ? 3 : 4;
         Set<Integer> suppressed = args.length <= options ? Set.of() : Arrays.stream(args[options].split(","))
                 .map(code -> Integer.valueOf(code.strip())).collect(Collectors.toSet());
+        System.out.println("Suppressed players left out: " + suppressed.size());
         ArchiveReader archive = new ArchiveReader(Path.of(args[1]), suppressed);
         if (args[0].equals("test")) {
             test(archive, args[2]);

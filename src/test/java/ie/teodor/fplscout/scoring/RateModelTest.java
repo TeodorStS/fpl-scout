@@ -9,12 +9,37 @@ import java.util.Random;
 
 import org.junit.jupiter.api.Test;
 
+import ie.teodor.fplscout.domain.PlayerMatchStat;
 import ie.teodor.fplscout.domain.PlayerSnapshot;
 import ie.teodor.fplscout.domain.Position;
 
 class RateModelTest {
 
     private final Football football = new Football();
+
+    /** 2024/25 has no counts of defensive actions, only zeros. */
+    @Test
+    void aSeasonWithoutDefensiveCountsDoesNotLowerTheRate() {
+        PlayerSnapshot defender = football.player(1, 1, Position.DEF, 50);
+        for (int gameweek = 10; gameweek < NOW; gameweek++) {
+            football.playerMatches.add(defended(Football.SEASON, gameweek, 9));
+        }
+        double alone = new RateModel(PARAMETERS, football.view()).ratesOf(defender).defensiveActions();
+        for (int gameweek = 1; gameweek < 10; gameweek++) {
+            football.playerMatches.add(defended("2025-26", gameweek, 0));
+        }
+
+        PlayerRates rates = new RateModel(PARAMETERS, football.view()).ratesOf(defender);
+
+        assertThat(alone).isCloseTo(9, within(1e-9));
+        assertThat(rates.defensiveActions()).isCloseTo(9, within(1e-9));
+        assertThat(rates.xG()).as("the other rates do use that season").isCloseTo(0.1, within(1e-9));
+    }
+
+    private static PlayerMatchStat defended(String season, int gameweek, int actions) {
+        return new PlayerMatchStat(season, 1, gameweek, gameweek, Football.deadlineOf(gameweek), 1, 99, true, 90, true,
+                0, 0, 0.1, 0, 0, false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, actions, 2, null, null);
+    }
 
     @Test
     void withoutMinutesAPlayerIsExactlyAverage() {
