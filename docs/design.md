@@ -267,12 +267,11 @@ A small read-only REST API under `/api/v1`, where every response says which seas
 | Endpoint | Returns |
 | --- | --- |
 | `GET /api/v1/scout` | ranked picks for the current gameweek, filtered |
-| `GET /api/v1/scout/runs` | the final lists of this season that were made in time |
+| `GET /api/v1/scout/runs` | the final lists of this season that were made in time, with the average points of the finished ones |
 | `GET /api/v1/scout/runs/{gameweek}` | one of them: its top 5 per position with the realised points beside each pick (the track record) |
 | `GET /api/v1/players/{code}` | one player from the current list, with the rank in the position |
-| `GET /api/v1/players/{code}/matches` | not built; section 12 allows derived numbers only, so decide in milestone 8 |
 | `GET /api/v1/backtest/summary` | the stored backtest results |
-| `GET /api/v1/meta` | season, gameweek of the current list, next deadline, age of the data, model version |
+| `GET /api/v1/meta` | season, gameweek of the current list, next deadline, age of the data, model version, public contact address |
 
 ### Filters on `/scout`
 
@@ -289,7 +288,9 @@ Invalid values return 400 with a problem-details body naming the parameter, with
 
 The list always covers the next 4 matches. One stored list can't answer other horizons, so there is no parameter for it.
 
-Until there is a website, the API is reachable only from the server itself.
+There is no address for a player's match history, because that would republish the league's own data (decided in milestone 8).
+
+The website and the API are private until Teodor decides otherwise: they are reachable only from the server itself or through an SSH tunnel. Before they go public they need an Nginx request limit, a public contact address and a stated period for server logs.
 
 ### Response shape
 
@@ -358,7 +359,7 @@ Nine weekend milestones, ordered so data collection starts in weekend 1 and the 
 | 5 | **Projection, signals and normaliser.** Stages 1 to 5 of section 9 in pure Java, behind `GameweekView`. | each signal has unit tests with hand-worked numbers | A player with one 20-minute match and a huge xG ranks below a steady starter after shrinkage. Z-scores within a position average about zero. A signal with too little data returns empty, not zero. |
 | 6 | **Model, reasons, scout endpoint.** `ScoutModel`, `ReasonBuilder`, `scout_runs`, `GET /scout`. | curl returns ranked picks with reasons | MockMvc: `maxPrice=6.0` never returns a pricier player; `differential=true` respects the threshold; a bad `position` gives 400. Golden file: a fixed fake view produces a known ranking and the top driver appears in the reason. |
 | 7 | **Backtest harness.** `ArchiveGameweekView`, four baselines, metrics, tuning, stored summary, track record endpoints. | one command prints model against baselines per position | Poison test: copy the data, corrupt everything after gameweek t, and assert scores at t are identical. A model that reads realised points directly must score near-perfect, which proves the harness measures what it claims. |
-| 8 | **React UI.** Scout table, three filters, player detail, track-record page. All web interface code follows Google's Modern Web Guidance plugin (skill `modern-web-guidance`), checked before writing it. | usable on a phone | Component test: changing the price filter sends the right query and renders the reason and warnings. One end-to-end smoke test against a stubbed API. |
+| 8 | **React UI.** Scout table, filters for position, price and ownership, a switch for injured and doubtful players, player detail, track-record page. All web interface code follows Google's Modern Web Guidance plugin (skill `modern-web-guidance`), checked before writing it. | usable on a phone | Component test: changing the price filter sends the right query and renders the reason and warnings. One end-to-end smoke test against a stubbed API. |
 | 9 | **Make it defensible.** README with architecture, backtest results, known limits, and a "what I would change" section. | a stranger can run it from the README | CI is the test: a clean clone builds and passes with only Docker installed. |
 
 ### Notes on the order
@@ -666,7 +667,7 @@ These are the Premier League website terms, which I read in full. The FPL game h
 
 ### Three decisions to make before milestone 1 ships
 
-1. **Decision A: injury text.** My recommendation: strip `news` before anything is stored, keep the numeric chance of playing and a coarse status, and never show `news` in the API or UI. The model does not use the text, so you lose nothing, and the raw archive stops holding health text.
+1. **Decision A: injury text.** My recommendation: strip `news` before anything is stored, keep the numeric chance of playing and a coarse status, and never show `news` in the API or UI. The model does not use the text, so you lose nothing, and the raw archive stops holding health text. *Decided 2026-12-27 for the website:* it shows the coarse status in words (injured, suspended, doubtful) beside the name, never the text. It is private for now. Before it goes public, showing those words needs a legal basis under Art. 9.
 2. **Decision B: the test fixtures.** `bootstrap-static.json` in `src/test/resources` holds all 672 players with their `news` text. If the repo is public, that republishes the data. Trim it to about five players and remove `news`.
 3. **Decision C: retention.** Choose how long `raw_responses` and server logs are kept, and write the number down. A stated period is what the regulator expects, and the exact figure matters less than having one.
 

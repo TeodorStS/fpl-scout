@@ -5,3 +5,7 @@ target/
 .vscode/
 .env
 application-local.properties
+node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/

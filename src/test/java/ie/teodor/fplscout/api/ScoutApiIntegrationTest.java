@@ -22,7 +22,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -30,6 +32,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 import ie.teodor.fplscout.TestcontainersConfiguration;
 import ie.teodor.fplscout.domain.PlayerMatchStat;
+import ie.teodor.fplscout.domain.TeamMatchStat;
 import ie.teodor.fplscout.persistence.GameweekDocument;
 import ie.teodor.fplscout.persistence.PlayerDocument;
 import ie.teodor.fplscout.persistence.ScoutRunStore;
@@ -40,6 +43,7 @@ import ie.teodor.fplscout.scoring.GameweekView;
 import ie.teodor.fplscout.scoring.ModelParameters;
 import ie.teodor.fplscout.scoring.Reason;
 import ie.teodor.fplscout.scoring.ScoredPlayer;
+import ie.teodor.fplscout.scoring.ScoredPlayer.Upcoming;
 import ie.teodor.fplscout.scoring.ScoutModel;
 import ie.teodor.fplscout.scoring.ScoutRun;
 import ie.teodor.fplscout.scoring.ScoutRun.Type;
@@ -49,7 +53,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** The API as a caller sees it, with a list made from the made-up season and stored in a real MongoDB. */
 @Tag("integration")
-@SpringBootTest
+@SpringBootTest(properties = "fplscout.public-contact-email=hello@example.com")
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class ScoutApiIntegrationTest {
@@ -68,15 +72,18 @@ class ScoutApiIntegrationTest {
     @MockitoBean
     Clock clock;
 
+    private static int listsMade;
+
     private List<ScoredPlayer> picks;
 
     @BeforeEach
     void aFinalListIsStored() {
-        Stream.of("scout_runs", "player_match_stats", "players", "teams", "gameweeks", "suppressed_players")
+        Stream.of("scout_runs", "player_match_stats", "team_match_stats", "players", "teams", "gameweeks", "suppressed_players")
                 .forEach(name -> mongo.remove(new Query(), name));
         when(clock.instant()).thenReturn(DATA_AS_OF.plusSeconds(600));
-        picks = new ArrayList<>(new ScoutModel(ModelParameters.DEFAULT).rank(VIEW));
-        for (int team = 1; team <= 4; team++) {
+        picks = new ArrayList<>(new ScoutModel(ModelParameters.DEFAULT).rank(VIEW).stream()
+                .map(ScoutApiIntegrationTest::withFourOpponents).toList());
+        for (int team = 1; team <= 8; team++) {
             mongo.insert(new TeamDocument(null, VIEW.season(), team, team, "Club " + team, "C" + team));
         }
         picks.forEach(pick -> mongo.insert(new PlayerDocument(null, VIEW.season(), pick.playerCode(),
@@ -254,13 +261,28 @@ class ScoutApiIntegrationTest {
         // Four clubs have fewer than five goalkeepers.
         assertThat(before.get("picks")).hasSizeBetween(16, 20);
 
-        // One match before the deadline and one too many after it: neither may count.
+        // One match before the deadline and one that the list didn't look at: neither may count.
         for (ScoredPlayer pick : picks) {
-            for (int match = 0; match <= 5; match++) {
-                mongo.insert(played(pick, match, match == 0 || match == 5 ? 50 : 3), "player_match_stats");
+            mongo.insert(played(pick, new Upcoming(19, 98, true, null), 0, 50), "player_match_stats");
+            mongo.insert(played(pick, new Upcoming(24, 99, true, null), 5, 50), "player_match_stats");
+            for (int match = 0; match < 4; match++) {
+                mongo.insert(played(pick, pick.upcoming().get(match), match + 1, 3), "player_match_stats");
             }
         }
+        everyClubPlays(3);
+        JsonNode running = get(path);
+        assertThat(running.get("complete").asBoolean()).as("kept for a while").isFalse();
+        assertThat(running.at("/picks/0/points").isNull()).isTrue();
 
+        when(clock.instant()).thenReturn(DATA_AS_OF.plusSeconds(1200));
+        running = get(path);
+        assertThat(running.get("complete").asBoolean()).isFalse();
+        assertThat(running.get("averagePoints").isNull()).isTrue();
+        assertThat(running.at("/picks/0/matchesPlayed").asInt()).isEqualTo(3);
+        assertThat(get("/api/v1/scout/runs").at("/runs/0/averagePoints").isNull()).isTrue();
+
+        everyClubPlays(4);
+        when(clock.instant()).thenReturn(DATA_AS_OF.plusSeconds(1800));
         JsonNode after = get(path);
         assertThat(after.get("complete").asBoolean()).isTrue();
         assertThat(after.get("averagePoints").asDouble()).isEqualTo(12);
@@ -269,6 +291,62 @@ class ScoutApiIntegrationTest {
             assertThat(pick.get("points").asInt()).isEqualTo(12);
             assertThat(pick.get("matchesPlayed").asInt()).isEqualTo(4);
         });
+        JsonNode listed = get("/api/v1/scout/runs").at("/runs/0");
+        assertThat(listed.get("complete").asBoolean()).isTrue();
+        assertThat(listed.get("averagePoints").asDouble()).isEqualTo(12);
+        assertThat(listed.get("averageProjectedPoints")).isEqualTo(after.get("averageProjectedPoints"));
+    }
+
+    @Test
+    void aPickWhoLeavesTheLeagueCountsAsZeroAndDoesNotHoldUpTheResult() {
+        everyClubPlays(4);
+
+        JsonNode answer = get("/api/v1/scout/runs/20");
+
+        assertThat(answer.get("complete").asBoolean()).isTrue();
+        assertThat(answer.get("averagePoints").asDouble()).isZero();
+        assertThat(answer.at("/picks/0/points").asInt()).isZero();
+        assertThat(answer.at("/picks/0/matchesPlayed").asInt()).isEqualTo(4);
+    }
+
+    @Test
+    void aPastListLeavesOutWhomThePicksPageHid() {
+        assertThat(codes("/api/v1/scout/runs/20")).isNotEmpty().doesNotContain(picks.get(0).playerCode());
+    }
+
+    @Test
+    void theNewestListIsReadOnlyOnce() {
+        int code = picks.get(1).playerCode();
+        get("/api/v1/scout");
+        mongo.updateFirst(new Query(Criteria.where("code").is(code)), Update.update("webName", "Renamed"), "players");
+        assertThat(get("/api/v1/scout").at("/picks/0/player/name").asString()).isEqualTo("Player " + code);
+
+        mongo.remove(new Query(), "scout_runs");
+        store.insertFinal(run(Type.FINAL, VIEW.gameweek(), picks), List.of());
+        assertThat(get("/api/v1/scout").at("/picks/0/player/name").asString()).isEqualTo("Renamed");
+    }
+
+    @Test
+    void metaGivesTheContactAddressFromTheSettings() {
+        assertThat(get("/api/v1/meta").get("contactEmail").asString()).isEqualTo("hello@example.com");
+    }
+
+    @Test
+    void everyPageOfTheWebsiteIsServedWithTheSecurityHeaders() {
+        for (String page : List.of("/", "/players/123", "/track-record", "/about")) {
+            MockHttpServletResponse response = response(page);
+            assertThat(response.getStatus()).as(page).isEqualTo(200);
+            assertThat(response.getForwardedUrl()).as(page).isEqualTo("/index.html");
+        }
+        for (String path : List.of("/about", "/api/v1/meta", "/api/v1/nothing")) {
+            MockHttpServletResponse response = response(path);
+            assertThat(response.getHeader("Content-Security-Policy")).as(path)
+                    .contains("default-src 'none'", "script-src 'self'", "frame-ancestors 'none'")
+                    .doesNotContain("unsafe", "http", "*");
+            assertThat(response.getHeader("X-Content-Type-Options")).isEqualTo("nosniff");
+            assertThat(response.getHeader("Cache-Control")).isEqualTo("no-cache");
+        }
+        assertThat(response("/api/v1/nothing").getStatus()).isEqualTo(404);
     }
 
     @Test
@@ -319,15 +397,43 @@ class ScoutApiIntegrationTest {
         }
     }
 
+    /** The made-up league is so small that clubs meet twice at the same ground, which a real one never does. */
+    private static ScoredPlayer withFourOpponents(ScoredPlayer pick) {
+        List<Upcoming> matches = new ArrayList<>();
+        for (Upcoming match : pick.upcoming()) {
+            matches.add(new Upcoming(match.gameweek(), 5 + matches.size(), match.home(), match.difficulty()));
+        }
+        return new ScoredPlayer(pick.playerCode(), pick.teamCode(), pick.position(), pick.priceTenths(),
+                pick.ownershipPct(), pick.score(), pick.projectedPoints(), pick.components(), pick.reason(), matches);
+    }
+
     private static ScoutRun run(Type type, int gameweek, List<ScoredPlayer> picks) {
-        return new ScoutRun(VIEW.season(), gameweek, type, ModelParameters.DEFAULT.version(), 4, VIEW.asOf(), DATA_AS_OF, DATA_AS_OF,
-                List.copyOf(picks));
+        return new ScoutRun(VIEW.season(), gameweek, type, ModelParameters.DEFAULT.version(), 4, VIEW.asOf(),
+                // Never the same moment twice, because the app keeps a list until there is a newer one.
+                DATA_AS_OF.plusMillis(++listsMade), DATA_AS_OF, List.copyOf(picks));
+    }
+
+    /** Each club has played this many of the four matches that the list looked at. */
+    private void everyClubPlays(int matches) {
+        mongo.remove(new Query(), "team_match_stats");
+        for (int team = 1; team <= 4; team++) {
+            int code = team;
+            List<Upcoming> upcoming = picks.stream().filter(pick -> pick.teamCode() == code).findFirst().orElseThrow()
+                    .upcoming();
+            for (int match = 0; match < matches; match++) {
+                Upcoming played = upcoming.get(match);
+                mongo.insert(new TeamMatchStat(VIEW.season(), code, 100 + match, played.gameweek(),
+                        VIEW.asOf().plus(Duration.ofDays(7L * match + 1)), played.opponentCode(), played.home(), 1, 1,
+                        1, 1, true), "team_match_stats");
+            }
+        }
     }
 
     /** Number 0 is before the deadline. */
-    private static PlayerMatchStat played(ScoredPlayer player, int match, int points) {
-        return new PlayerMatchStat(VIEW.season(), player.playerCode(), match, 19 + match,
-                VIEW.asOf().plus(Duration.ofDays(7L * match - 1)), player.teamCode(), 99, true, 90, true, 0, 0, 0, 0, 0,
+    private static PlayerMatchStat played(ScoredPlayer player, Upcoming match, int number, int points) {
+        return new PlayerMatchStat(VIEW.season(), player.playerCode(), number, match.gameweek(),
+                VIEW.asOf().plus(Duration.ofDays(7L * number - 1)), player.teamCode(), match.opponentCode(),
+                match.home(), 90, true, 0, 0, 0, 0, 0,
                 false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, points, null, null);
     }
 

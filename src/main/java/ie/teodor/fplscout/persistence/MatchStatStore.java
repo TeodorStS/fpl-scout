@@ -76,6 +76,11 @@ public class MatchStatStore {
                 .with(Sort.by("kickoff")), PlayerMatchStat.class, PLAYER_STATS);
     }
 
+    /** The clubs' matches of the season from this moment on. A match is here once its players' rows are stored. */
+    public List<TeamMatchStat> teamStatsAfter(String season, Instant moment) {
+        return mongo.find(query(where("season").is(season).and("kickoff").gt(moment)), TeamMatchStat.class, TEAM_STATS);
+    }
+
     /** The codes of players with at least one row in these gameweeks. */
     public Set<Integer> playersWithStats(String season, Set<Integer> gameweeks) {
         return new HashSet<>(mongo.findDistinct(query(where("season").is(season).and("gameweek").in(gameweeks)),

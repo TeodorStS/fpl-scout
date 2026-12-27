@@ -1,8 +1,18 @@
+# Website stage: turns the TypeScript into plain files for the browser.
+FROM node:22-slim AS website
+WORKDIR /src
+COPY frontend/package.json frontend/package-lock.json ./
+# No package may run a script of its own here.
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY frontend .
+RUN npm run build
+
 # Build stage: has the JDK and Maven, and is thrown away afterwards.
 FROM maven:3.9-eclipse-temurin-17 AS build
 WORKDIR /src
 COPY pom.xml .
 COPY src/main src/main
+COPY --from=website /src/dist src/main/resources/static
 # Tests need Docker themselves, so they run before the image is built, not inside it.
 RUN mvn -B -q package -Dmaven.test.skip=true
 

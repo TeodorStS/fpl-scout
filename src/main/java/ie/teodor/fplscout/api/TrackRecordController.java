@@ -12,7 +12,7 @@ public class TrackRecordController {
 
     private final TrackRecordService service;
 
-    public TrackRecordController(TrackRecordService service) {
+    TrackRecordController(TrackRecordService service) {
         this.service = service;
     }
 
