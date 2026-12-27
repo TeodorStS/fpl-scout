@@ -10,12 +10,9 @@ public interface RawResponseRepository extends MongoRepository<RawResponseDocume
 
     Optional<RawResponseDocument> findByEndpointAndFetchedOn(String endpoint, String fetchedOn);
 
-    /** The newest copy. */
-    Optional<RawResponseDocument> findFirstByEndpointOrderByFetchedOnDesc(String endpoint);
-
-    /** The newest copy from before the given day. */
-    Optional<RawResponseDocument> findFirstByEndpointAndFetchedOnLessThanOrderByFetchedOnDesc(
-            String endpoint, String fetchedOn);
+    /** The newest copy from before the given moment. */
+    Optional<RawResponseDocument> findFirstByEndpointInAndFetchedAtLessThanOrderByFetchedAtDesc(
+            List<String> endpoints, Instant before);
 
     /** The copies fetched between the two moments, newest first. */
     List<RawResponseDocument> findByEndpointInAndFetchedAtBetweenOrderByFetchedAtDesc(

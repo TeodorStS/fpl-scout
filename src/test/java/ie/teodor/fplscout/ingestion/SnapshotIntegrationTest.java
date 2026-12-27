@@ -194,9 +194,15 @@ class SnapshotIntegrationTest {
         checkAt(Duration.ofMinutes(55));
         assertThat(client.calls).hasSize(2);
 
+        // The hourly run at the old deadline must not bring it back from the morning's copy.
+        clock.now = deadline;
+        referenceSync.run();
+        assertThat(rebuild()).isEqualTo(JobResult.NOTHING_TO_DO);
+
         clock.now = moved.minus(Duration.ofMinutes(60));
         capture.check();
-        assertThat(players()).hasSize(5).allMatch(row -> row.deadline().equals(moved));
+        assertThat(players()).hasSize(5).allMatch(row -> row.deadline().equals(moved)
+                && row.source() == SnapshotSource.DEADLINE);
         verifyNoInteractions(alerts);
     }
 

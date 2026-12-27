@@ -50,7 +50,7 @@ DataCollector, start-up and hourly:
 
 **What if the app stops halfway through saving?** The fixture snapshot is written last. While it is missing, the gameweek counts as not saved, and the next try starts again.
 
-**What if FPL moves a deadline?** The fresh answer contains the new deadline. The app stores it and comes back an hour before it. One limit: if FPL moves a deadline forward, to an earlier time, after the 09:00 copy, the capture can come too late. The morning copy is then used.
+**What if FPL moves a deadline?** The fresh answer contains the new deadline. The app stores it and comes back an hour before it. The hourly sync reads the capture's copy too, so it can't bring the old deadline back. One limit: if FPL moves a deadline forward, to an earlier time, after the 09:00 copy, the capture can come too late. The morning copy is then used.
 
 **Why a second thread and a fair lock?** Loading a season's match stats takes about 12 minutes, and a capture can't wait that long. All FPL calls still share one queue, so the limit of one call per second holds. A fair lock serves the queue in order, so the capture waits for one call and not for hundreds.
 

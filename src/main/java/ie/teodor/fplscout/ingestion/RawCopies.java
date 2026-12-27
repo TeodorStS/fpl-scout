@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.slf4j.Logger;
@@ -29,8 +30,12 @@ public class RawCopies {
 
     private static final Logger log = LoggerFactory.getLogger(RawCopies.class);
 
-    /** How many days' copies to look back through when the newest ones can't be used. */
+    /** How many copies to look back through when the newest ones can't be used. */
     private static final int MAX_COPIES = 14;
+
+    private static final int GAMEWEEKS = 38;
+
+    private static final Instant END_OF_TIME = Instant.parse("9999-01-01T00:00:00Z");
 
     private final RawResponseRepository rawResponses;
     private final SeasonResolver seasonResolver;
@@ -120,14 +125,21 @@ public class RawCopies {
                         && kickoff.isBefore(deadline.plus(Duration.ofDays(7))));
     }
 
-    /** Newest first, loaded one at a time. */
+    /**
+     * Newest first, loaded one at a time. Copies taken before a deadline count too: they are the first to
+     * show that FPL has moved it.
+     */
     private Stream<RawResponseDocument> newestCopies(FplEndpoint endpoint) {
-        return Stream.iterate(rawResponses.findFirstByEndpointOrderByFetchedOnDesc(endpoint.id()),
-                        Optional::isPresent,
-                        copy -> rawResponses.findFirstByEndpointAndFetchedOnLessThanOrderByFetchedOnDesc(
-                                endpoint.id(), copy.get().fetchedOn()))
+        List<String> names = Stream.concat(Stream.of(endpoint.id()), IntStream.rangeClosed(1, GAMEWEEKS)
+                .mapToObj(gameweek -> DeadlineCapture.copyName(gameweek, endpoint))).toList();
+        return Stream.iterate(newestBefore(names, END_OF_TIME), Optional::isPresent,
+                        copy -> newestBefore(names, copy.get().fetchedAt()))
                 .limit(MAX_COPIES)
                 .map(Optional::get);
+    }
+
+    private Optional<RawResponseDocument> newestBefore(List<String> names, Instant moment) {
+        return rawResponses.findFirstByEndpointInAndFetchedAtLessThanOrderByFetchedAtDesc(names, moment);
     }
 
     private static void logUnreadable(RawResponseDocument copy, Exception e) {
