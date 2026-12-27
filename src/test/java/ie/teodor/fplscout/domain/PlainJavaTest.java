@@ -10,15 +10,24 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 
-/** The scoring model will be built on these types, so they must not depend on any framework or on FPL's JSON. */
-class DomainIsPlainJavaTest {
+/** The data types and the scoring model must not depend on any framework, on the database or on FPL's JSON. */
+class PlainJavaTest {
 
-    private static final Path DOMAIN = Path.of("src/main/java/ie/teodor/fplscout/domain");
+    private static final Path ROOT = Path.of("src/main/java/ie/teodor/fplscout");
 
     @Test
-    void usesNothingButTheJdkAndItself() throws IOException {
+    void theDomainUsesNothingButTheJdk() throws IOException {
+        assertUsesOnly("domain", "domain");
+    }
+
+    @Test
+    void theModelUsesNothingButTheJdkAndTheDomain() throws IOException {
+        assertUsesOnly("scoring", "(domain|scoring)");
+    }
+
+    private static void assertUsesOnly(String folder, String allowed) throws IOException {
         List<Path> files;
-        try (Stream<Path> walk = Files.walk(DOMAIN)) {
+        try (Stream<Path> walk = Files.walk(ROOT.resolve(folder))) {
             files = walk.filter(file -> file.toString().endsWith(".java")).toList();
         }
         assertThat(files).isNotEmpty();
@@ -27,7 +36,7 @@ class DomainIsPlainJavaTest {
             String source = Files.readString(file);
             assertThat(source.lines().filter(line -> line.startsWith("import ")))
                     .as("imports of %s", file)
-                    .allMatch(line -> line.matches("import (static )?(java|ie\\.teodor\\.fplscout\\.domain)\\..*"));
+                    .allMatch(line -> line.matches("import (static )?(java|ie\\.teodor\\.fplscout\\." + allowed + ")\\..*"));
             // Fully qualified names need no import, so look for those too.
             assertThat(source).as(file.toString()).doesNotContain("org.springframework", "org.bson", "com.mongodb",
                     "jackson", "fplscout.fplclient", "fplscout.persistence", "fplscout.ingestion");

@@ -41,7 +41,7 @@ class SeasonResolverTest {
     }
 
     private Season.Status statusOf(EventDto... events) {
-        return resolver.resolve(new BootstrapDto(List.of(events), List.of(), List.of())).status();
+        return resolver.resolve(new BootstrapDto(List.of(events), List.of(), List.of(), null)).status();
     }
 
     private static EventDto gameweek(int id, boolean finished, boolean current) {
@@ -51,6 +51,6 @@ class SeasonResolverTest {
 
     private static BootstrapDto bootstrapWithGameweek(int id, String deadline) {
         EventDto event = new EventDto(id, "Gameweek " + id, Instant.parse(deadline), false, false, false, false, true);
-        return new BootstrapDto(List.of(event), List.of(), List.of());
+        return new BootstrapDto(List.of(event), List.of(), List.of(), null);
     }
 }

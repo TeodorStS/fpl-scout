@@ -26,7 +26,7 @@ class TeamMatchStatCalculatorTest {
     private final SeasonState state = new SeasonState(new RawCopies.Newest(Instant.parse("2026-11-12T09:00:00Z"),
             new Season("2026-27", Instant.parse("2026-08-21T17:30:00Z"), Season.Status.ACTIVE),
             new BootstrapDto(List.of(), List.of(new TeamDto(1, ARSENAL, "Arsenal", "ARS"),
-                    new TeamDto(2, EVERTON, "Everton", "EVE")), List.of()),
+                    new TeamDto(2, EVERTON, "Everton", "EVE")), List.of(), null),
             List.of(new FixtureDto(91, 910, 10, KICKOFF, true, true, 1, 2, 2, 1, 3, 3))), Set.of(), Set.of());
 
     private final List<PlayerMatchStat> rows = new ArrayList<>();

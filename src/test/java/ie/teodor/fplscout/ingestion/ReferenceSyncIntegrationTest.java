@@ -36,6 +36,7 @@ import ie.teodor.fplscout.persistence.GameweekDocument;
 import ie.teodor.fplscout.persistence.PlayerDocument;
 import ie.teodor.fplscout.persistence.RawResponseDocument;
 import ie.teodor.fplscout.persistence.RawResponseRepository;
+import ie.teodor.fplscout.persistence.ScoringRulesDocument;
 import ie.teodor.fplscout.persistence.SeasonDocument;
 import ie.teodor.fplscout.persistence.SuppressedPlayerDocument;
 import ie.teodor.fplscout.persistence.TeamDocument;
@@ -82,7 +83,7 @@ class ReferenceSyncIntegrationTest {
     void startEmpty() {
         // Empties the collections but keeps their indexes.
         Stream.of(RawResponseDocument.class, SeasonDocument.class, GameweekDocument.class, TeamDocument.class,
-                PlayerDocument.class, FixtureDocument.class, SuppressedPlayerDocument.class)
+                PlayerDocument.class, FixtureDocument.class, SuppressedPlayerDocument.class, ScoringRulesDocument.class)
                 .forEach(type -> mongo.remove(new Query(), type));
         bootstrap = (ObjectNode) json.readTree(savedResponse("bootstrap-static.json"));
         fixtures = json.readTree(savedResponse("fixtures.json"));
@@ -99,6 +100,21 @@ class ReferenceSyncIntegrationTest {
         assertThat(everything()).isEqualTo(first).hasSize(1 + 38 + 20 + 5 + 380);
         assertThat(all(SeasonDocument.class)).containsExactly(new SeasonDocument("2026-27",
                 Instant.parse("2026-08-21T17:30:00Z"), Season.Status.ACTIVE));
+    }
+
+    @Test
+    void storesTheSeasonsScoringRulesAndKeepsThemWhenFplSendsNone() {
+        storeBoth("2026-11-12", "2026-27");
+        sync.run();
+        bootstrap.remove("game_config");
+        storeBoth("2026-11-13", "2026-27");
+        sync.run();
+
+        assertThat(all(ScoringRulesDocument.class)).singleElement().satisfies(stored -> {
+            assertThat(stored.season()).isEqualTo("2026-27");
+            assertThat(stored.rules().goal()).containsEntry(Position.MID, 5);
+        });
+        assertThat(all(PlayerDocument.class)).hasSize(5);
     }
 
     @Test

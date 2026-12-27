@@ -1,0 +1,148 @@
+package ie.teodor.fplscout.scoring;
+
+import static ie.teodor.fplscout.scoring.Football.DEADLINE;
+import static ie.teodor.fplscout.scoring.Football.PARAMETERS;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+import org.junit.jupiter.api.Test;
+
+import ie.teodor.fplscout.domain.TeamMatchStat;
+
+class TeamStrengthModelTest {
+
+    private final TeamStrengthModel model = new TeamStrengthModel(PARAMETERS);
+
+    @Test
+    void findsTheStrengthsThatTheScoresWereMadeFrom() {
+        int clubs = 20;
+        double[] attack = new double[clubs];
+        double[] defence = new double[clubs];
+        for (int club = 0; club < clubs; club++) {
+            attack[club] = 0.6 + 0.8 * club / (clubs - 1);
+            defence[club] = 0.6 + 0.8 * (club * 7 % clubs) / (clubs - 1);
+        }
+        Random random = new Random(7);
+        List<TeamMatchStat> matches = new ArrayList<>();
+        for (int season = 0; season < 10; season++) {
+            for (int home = 0; home < clubs; home++) {
+                for (int away = 0; away < clubs; away++) {
+                    if (home != away) {
+                        add(matches, DEADLINE.minus(Duration.ofDays(1)), home, away,
+                                draw(random, 1.4 * attack[home] * defence[away] * 1.2),
+                                draw(random, 1.4 * attack[away] * defence[home]));
+                    }
+                }
+            }
+        }
+
+        TeamRatings ratings = model.fit(matches, DEADLINE);
+
+        // Even ten seasons of scores hold some luck, so single clubs may be further off than all of them together.
+        double error = 0;
+        for (int club = 0; club < clubs; club++) {
+            error += Math.abs(ratings.attack().get(club) - attack[club]) / (2 * clubs);
+            error += Math.abs(ratings.defence().get(club) - defence[club]) / (2 * clubs);
+            assertThat(ratings.attack().get(club)).as("attack of %d", club).isCloseTo(attack[club], within(0.16));
+            assertThat(ratings.defence().get(club)).as("defence of %d", club).isCloseTo(defence[club], within(0.16));
+        }
+        assertThat(error).isLessThan(0.05);
+        assertThat(ratings.homeFactor()).isCloseTo(1.2, within(0.05));
+        assertThat(ratings.averageGoals()).isCloseTo(1.4, within(0.05));
+    }
+
+    @Test
+    void equalClubsAreAllAverage() {
+        List<TeamMatchStat> matches = new ArrayList<>();
+        for (int round = 0; round < 100; round++) {
+            for (int home = 1; home <= 4; home++) {
+                for (int away = 1; away <= 4; away++) {
+                    if (home != away) {
+                        add(matches, DEADLINE.minus(Duration.ofDays(1)), home, away, 3, 2);
+                    }
+                }
+            }
+        }
+
+        TeamRatings ratings = model.fit(matches, DEADLINE);
+
+        assertThat(ratings.attack().values()).allSatisfy(rating -> assertThat(rating).isCloseTo(1, within(1e-6)));
+        assertThat(ratings.defence().values()).allSatisfy(rating -> assertThat(rating).isCloseTo(1, within(1e-6)));
+        assertThat(ratings.homeFactor()).isCloseTo(1.5, within(0.02));
+    }
+
+    @Test
+    void aShortHalfLifeNoticesAnImprovingClubSooner() {
+        List<TeamMatchStat> matches = new ArrayList<>();
+        for (int week = 1; week <= 30; week++) {
+            Instant kickoff = DEADLINE.minus(Duration.ofDays(7L * week));
+            add(matches, kickoff, 1, 2, week <= 15 ? 3 : 1, 1);
+            add(matches, kickoff, 3, 4, 1, 1);
+        }
+
+        assertThat(withHalfLife(30).fit(matches, DEADLINE).attack().get(1))
+                .isGreaterThan(withHalfLife(365).fit(matches, DEADLINE).attack().get(1) + 0.1);
+    }
+
+    @Test
+    void withoutMatchesEveryClubIsAverage() {
+        TeamRatings ratings = model.fit(List.of(), DEADLINE);
+
+        assertThat(ratings.expectedGoals(1, 2, false)).isEqualTo(1.4);
+        assertThat(ratings.expectedGoals(1, 2, true)).isCloseTo(1.61, within(1e-9));
+    }
+
+    @Test
+    void oneBigWinDoesNotMakeAGiant() {
+        List<TeamMatchStat> matches = new ArrayList<>();
+        add(matches, DEADLINE.minus(Duration.ofDays(3)), 1, 2, 7, 0);
+
+        assertThat(model.fit(matches, DEADLINE).attack().get(1)).isBetween(1.1, 2.0);
+    }
+
+    @Test
+    void ignoresTheXgOfAMatchWithMissingPlayers() {
+        TeamMatchStat complete = row(DEADLINE.minus(Duration.ofDays(3)), 1, 2, true, 2, 2, 2.0, true);
+        TeamMatchStat incomplete = row(DEADLINE.minus(Duration.ofDays(3)), 1, 2, true, 2, 2, 0.1, false);
+
+        assertThat(model.fit(List.of(incomplete), DEADLINE)).isEqualTo(model.fit(List.of(complete), DEADLINE));
+    }
+
+    /** Without the average matches that are added to every club, because they weigh more when old matches fade. */
+    private static TeamStrengthModel withHalfLife(double days) {
+        ModelParameters p = PARAMETERS;
+        return new TeamStrengthModel(new ModelParameters("test", p.xgShare(), days, 0,
+                p.defaultTeamGoals(), p.defaultHomeFactor(), p.leaguePriorMatches(), p.startMatches(),
+                p.startDecay(), p.startPrior(), p.minutesPrior(), p.ratePriorNineties(), p.priceBandTenths(),
+                p.doubtFade(), p.ownGoalShare(), p.likelyStarter(), p.minimumMatches()));
+    }
+
+    private static void add(List<TeamMatchStat> matches, Instant kickoff, int home, int away, int homeGoals,
+            int awayGoals) {
+        matches.add(row(kickoff, home, away, true, homeGoals, awayGoals, homeGoals, true));
+        matches.add(row(kickoff, away, home, false, awayGoals, homeGoals, awayGoals, true));
+    }
+
+    private static TeamMatchStat row(Instant kickoff, int team, int opponent, boolean home, int goalsFor,
+            int goalsAgainst, double xG, boolean complete) {
+        return new TeamMatchStat(Football.SEASON, team, 1, 1, kickoff, opponent, home, goalsFor, goalsAgainst, xG,
+                goalsAgainst, complete);
+    }
+
+    private static int draw(Random random, double expected) {
+        double limit = Math.exp(-expected);
+        double product = random.nextDouble();
+        int count = 0;
+        while (product > limit) {
+            product *= random.nextDouble();
+            count++;
+        }
+        return count;
+    }
+}
