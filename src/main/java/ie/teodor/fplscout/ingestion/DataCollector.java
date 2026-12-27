@@ -25,6 +25,7 @@ public class DataCollector {
     private static final LocalTime DAILY_FETCH = LocalTime.of(9, 0);
 
     private final JobRunner jobs;
+    private final RawCopyCleaner rawCopies;
     private final PlayerRemoval playerRemoval;
     private final RawArchiveJob archive;
     private final ReferenceSync referenceSync;
@@ -38,10 +39,11 @@ public class DataCollector {
     /** The day of the last good report to the alert service. A restart reports again, which does no harm. */
     private LocalDate reportedOn;
 
-    public DataCollector(JobRunner jobs, PlayerRemoval playerRemoval, RawArchiveJob archive,
+    public DataCollector(JobRunner jobs, RawCopyCleaner rawCopies, PlayerRemoval playerRemoval, RawArchiveJob archive,
             ReferenceSync referenceSync, SnapshotRebuild snapshotRebuild, MatchStatSync matchStatSync,
             ScoutJob scoutJob, RetentionJob retention, AlertClient alerts, Clock clock) {
         this.jobs = jobs;
+        this.rawCopies = rawCopies;
         this.playerRemoval = playerRemoval;
         this.archive = archive;
         this.referenceSync = referenceSync;
@@ -61,7 +63,8 @@ public class DataCollector {
     @Scheduled(cron = "0 0 9-23 * * *", zone = "UTC")
     public synchronized void collect() {
         ZonedDateTime now = clock.instant().atZone(ZoneOffset.UTC);
-        // First, so that a removal waits for nothing and the later jobs read cleaned copies.
+        jobs.run("Raw copy cleaning", rawCopies::run);
+        // Early, so that a removal waits for nothing and the later jobs read cleaned copies.
         jobs.run("Player removal", playerRemoval::run);
         boolean archivedToday = !now.toLocalTime().isBefore(DAILY_FETCH) && jobs.run("Archive", archive::run);
         // Always, even when nothing was fetched: it repairs an interrupted sync and applies new suppressions.

@@ -1,2 +1,4 @@
 /mvnw text eol=lf
 *.cmd text eol=crlf
+# Scripts for the server must not get Windows line endings.
+*.sh text eol=lf

@@ -17,7 +17,7 @@ class RawBodySanitiserTest {
     @Test
     void removesBannedFieldsAtAnyDepthAndKeepsTheRestUnchanged() {
         String body = """
-                {"news":"top","elements":[{"id":1,"news":"Knee injury","news_added":"2026-11-01","photo":"1.jpg",\
+                {"news":"top","elements":[{"id":1,"news":"Knee injury","news_added":"2026-11-01","photo":"1.jpg","birth_date":"1999-01-01","region":73,"team_join_date":"2025-06-10",\
                 "scout_news_link":"x","scout_risks":[{"notes":"x"}],"web_name":"Tóth","ep":1.10,"rate":0.0,"form":null}]}""";
 
         assertThat(sanitise(body)).isEqualTo(

@@ -32,7 +32,7 @@ Two details worth knowing:
 
 | Class | What it does | Why |
 | --- | --- | --- |
-| `RawBodySanitiser` | Removes `news`, `news_added`, `photo`, `scout_news_link` and `scout_risks` at any depth, and rejects anything that isn't a JSON object or array | Injury text is health data under GDPR (design doc section 12). It is removed before storage, so it never reaches the database |
+| `RawBodySanitiser` | Removes `news`, `news_added`, `photo`, `scout_news_link`, `scout_risks` and, since milestone 9, `birth_date`, `region` and `team_join_date` at any depth, and rejects anything that isn't a JSON object or array | Injury text is health data under GDPR (design doc section 12). It is removed before storage, so it never reaches the database |
 | `SeasonResolver` | Turns the gameweek 1 deadline into a name such as "2026-27" | The computer's clock can't tell which season FPL is serving in July. FPL's own data can |
 | `RawArchiveJob` | Does the daily work for both endpoints | See "How the job behaves" below |
 | `DataCollector` | Decides when the job runs. Milestone 2 replaced the original `RawArchiveScheduler` with it, see `milestone-2.md` | Kept apart from the job so tests can run the job directly. It only exists when `fplscout.archive.enabled=true`, so a laptop never collects by accident |

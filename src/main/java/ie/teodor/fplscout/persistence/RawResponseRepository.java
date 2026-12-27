@@ -21,6 +21,9 @@ public interface RawResponseRepository extends MongoRepository<RawResponseDocume
     /** All copies, oldest first, without their bodies. */
     List<CopyName> findAllByOrderByFetchedAtAsc();
 
+    /** The copies that were cleaned with other rules, or before the rules had a number. Without their bodies. */
+    List<CopyName> findByCleanedWithNot(int rules);
+
     /** Returns how many were deleted. */
     int deleteByFetchedAtBefore(Instant cutoff);
 

@@ -100,7 +100,7 @@ Two places differ on purpose:
 - An Nginx route with HTTPS, the HSTS header, and a request limit for each visitor.
 - `FPLSCOUT_PUBLIC_EMAIL` on the server. Without it, a player who objects is sent to public GitHub issues.
 - A period after which server logs are deleted, written into the privacy notice.
-- The privacy notice must also say who runs the site and how long player data is kept. Injured and doubtful may count as health data, which has stricter rules (GDPR Article 9), so showing them needs a legal basis. This needs a decision first.
+- The privacy notice must also say who runs the site. Injured and doubtful may count as health data, which has stricter rules (GDPR Article 9), so showing them needs a legal basis. This needs a decision first.
 - Past lists are calculated one at a time. Many visitors at once could make the other pages wait, so finished lists should then be kept for longer than 10 minutes.
 - In May, the lists of gameweeks 36 to 38 cover fewer than 4 matches, so their averages can't be compared with the others. The page should say so by then.
 - Whether search engines should get a page per player, gameweek and position. This is still open.

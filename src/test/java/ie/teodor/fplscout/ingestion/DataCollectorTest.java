@@ -42,6 +42,7 @@ import ie.teodor.fplscout.persistence.IngestionRunRepository;
 class DataCollectorTest {
 
     private final IngestionRunRepository runs = mock();
+    private final RawCopyCleaner rawCopies = mock();
     private final PlayerRemoval playerRemoval = mock();
     private final RawArchiveJob archive = mock();
     private final ReferenceSync referenceSync = mock();
@@ -53,6 +54,7 @@ class DataCollectorTest {
 
     @BeforeEach
     void everyJobSucceeds() {
+        when(rawCopies.run()).thenReturn(JobResult.NOTHING_TO_DO);
         when(playerRemoval.run()).thenReturn(JobResult.NOTHING_TO_DO);
         when(archive.run()).thenReturn(JobResult.NOTHING_TO_DO);
         when(referenceSync.run()).thenReturn(JobResult.ok(Map.of("players", 5)));
@@ -203,7 +205,7 @@ class DataCollectorTest {
 
     private DataCollector collectorAt(String instant) {
         Clock clock = Clock.fixed(Instant.parse(instant), ZoneOffset.UTC);
-        return new DataCollector(new JobRunner(runs, clock), playerRemoval, archive, referenceSync, snapshotRebuild,
+        return new DataCollector(new JobRunner(runs, clock), rawCopies, playerRemoval, archive, referenceSync, snapshotRebuild,
                 matchStatSync, scoutJob, retention, alerts, clock);
     }
 }

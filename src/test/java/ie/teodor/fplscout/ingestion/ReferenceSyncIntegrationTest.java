@@ -55,6 +55,8 @@ class ReferenceSyncIntegrationTest {
     private static final int CHERKI = 466052;
 
     @Autowired
+    RawCopyCleaner rawCopyCleaner;
+    @Autowired
     MongoTemplate mongo;
     @Autowired
     RawResponseRepository rawResponses;
@@ -343,8 +345,8 @@ class ReferenceSyncIntegrationTest {
         when(noMatchStats.run()).thenReturn(JobResult.NOTHING_TO_DO);
         when(noLists.finalList()).thenReturn(JobResult.NOTHING_TO_DO);
         when(noLists.earlyList()).thenReturn(JobResult.NOTHING_TO_DO);
-        new DataCollector(jobs, removal, archive, sync, noSnapshots, noMatchStats, noLists, retention, mock(),
-                clock).collect();
+        new DataCollector(jobs, rawCopyCleaner, removal, archive, sync, noSnapshots, noMatchStats, noLists,
+                retention, mock(), clock).collect();
     }
 
     private void serve(FplEndpoint endpoint, JsonNode body) {

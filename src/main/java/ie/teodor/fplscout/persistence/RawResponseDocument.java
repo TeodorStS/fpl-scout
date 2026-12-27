@@ -25,6 +25,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * @param fetchedOn the UTC day of {@code fetchedAt} as text, such as "2026-12-23". The unique index
  *                  needs a day, and text cannot shift with the server's time zone
  * @param sha256    hash of the sanitised body before compression
+ * @param cleanedWith the {@link #CLEANING_RULES} it was sanitised with; null for copies from before there was a number
  */
 @Document("raw_responses")
 @CompoundIndex(name = "endpoint_day_unique", def = "{'endpoint': 1, 'fetchedOn': 1}", unique = true)
@@ -36,20 +37,30 @@ public record RawResponseDocument(
         @Indexed Instant fetchedAt,
         String fetchedOn,
         String sha256,
-        byte[] bodyGzip
+        byte[] bodyGzip,
+        Integer cleanedWith
 ) {
+
+    /** Raise this when {@code RawBodySanitiser.BANNED_FIELDS} grows. Older copies are then cleaned again. */
+    public static final int CLEANING_RULES = 2;
 
     public static RawResponseDocument of(String endpoint, String season, Integer gameweek, Instant fetchedAt,
             byte[] sanitisedBody) {
         String fetchedOn = fetchedAt.atZone(ZoneOffset.UTC).toLocalDate().toString();
         return new RawResponseDocument(null, endpoint, season, gameweek, fetchedAt, fetchedOn,
-                sha256(sanitisedBody), gzip(sanitisedBody));
+                sha256(sanitisedBody), gzip(sanitisedBody), CLEANING_RULES);
     }
 
     /** The same copy with a new body. */
     public RawResponseDocument withBody(byte[] sanitisedBody) {
         return new RawResponseDocument(id, endpoint, season, gameweek, fetchedAt, fetchedOn, sha256(sanitisedBody),
-                gzip(sanitisedBody));
+                gzip(sanitisedBody), cleanedWith);
+    }
+
+    /** The same copy after its body went through the sanitiser of today. */
+    public RawResponseDocument cleanedAgain(byte[] sanitisedBody) {
+        return new RawResponseDocument(id, endpoint, season, gameweek, fetchedAt, fetchedOn, sha256(sanitisedBody),
+                gzip(sanitisedBody), CLEANING_RULES);
     }
 
     /** The unzipped body. */

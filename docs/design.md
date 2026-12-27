@@ -360,7 +360,7 @@ Nine weekend milestones, ordered so data collection starts in weekend 1 and the 
 | 6 | **Model, reasons, scout endpoint.** `ScoutModel`, `ReasonBuilder`, `scout_runs`, `GET /scout`. | curl returns ranked picks with reasons | MockMvc: `maxPrice=6.0` never returns a pricier player; `differential=true` respects the threshold; a bad `position` gives 400. Golden file: a fixed fake view produces a known ranking and the top driver appears in the reason. |
 | 7 | **Backtest harness.** `ArchiveGameweekView`, four baselines, metrics, tuning, stored summary, track record endpoints. | one command prints model against baselines per position | Poison test: copy the data, corrupt everything after gameweek t, and assert scores at t are identical. A model that reads realised points directly must score near-perfect, which proves the harness measures what it claims. |
 | 8 | **React UI.** Scout table, filters for position, price and ownership, a switch for injured and doubtful players, player detail, track-record page. All web interface code follows Google's Modern Web Guidance plugin (skill `modern-web-guidance`), checked before writing it. | usable on a phone | Component test: changing the price filter sends the right query and renders the reason and warnings. One end-to-end smoke test against a stubbed API. |
-| 9 | **Make it defensible.** README with architecture, backtest results, known limits, and a "what I would change" section. | a stranger can run it from the README | CI is the test: a clean clone builds and passes with only Docker installed. |
+| 9 | **Make it defensible.** README with architecture, backtest results, known limits, and a "what I would change" section. | a stranger can run it from the README | CI is the test: a clean clone starts the demo and passes the tests with only Docker installed, and a backup is made, encrypted and restored. |
 
 ### Notes on the order
 
@@ -655,7 +655,7 @@ You are in Ireland, so the regulator is the Data Protection Commission and the l
 
 ### What the source's terms say
 
-These are the Premier League website terms, which I read in full. The FPL game has its own terms page, which did not load for me, so read it yourself and add what it says here.
+The first five rows are from the Premier League website terms. The last three are from the [terms of the FPL game](https://fantasy.premierleague.com/help/terms), read on 27 December 2026. They bind registered players of the game.
 
 | Rule in the terms | What we do |
 | --- | --- |
@@ -664,12 +664,15 @@ These are the Premier League website terms, which I read in full. The FPL game h
 | Badges, logos and brand names need written permission | No club badges and no player photos: ignore the `photo` field and badge URLs, and use text and your own icons |
 | Deep links need approval, home-page links do not | Link only to the FPL home page |
 | No unauthorised access or denial of service | About 1 request per second with backoff, a `User-Agent` that names the project and a contact email, and stop if asked |
+| Game terms 28(d): no automated extraction of data, also not for free projects | **This is not solved.** The app does collect automatically. Teodor asked the Premier League for permission in writing on 27 December 2026. Until there is an answer the site stays private, and a no means that collecting stops |
+| Game terms 28(b): no commercial use of the game's information | The same as above: free forever |
+| Game terms 29: the league claims the rights to the game's data | No copies of FPL's answers are republished. The website does show prices, ownership and real points beside our own calculations |
 
 ### Three decisions to make before milestone 1 ships
 
 1. **Decision A: injury text.** My recommendation: strip `news` before anything is stored, keep the numeric chance of playing and a coarse status, and never show `news` in the API or UI. The model does not use the text, so you lose nothing, and the raw archive stops holding health text. *Decided 2026-12-27 for the website:* it shows the coarse status in words (injured, suspended, doubtful) beside the name, never the text. It is private for now. Before it goes public, showing those words needs a legal basis under Art. 9.
 2. **Decision B: the test fixtures.** `bootstrap-static.json` in `src/test/resources` holds all 672 players with their `news` text. If the repo is public, that republishes the data. Trim it to about five players and remove `news`.
-3. **Decision C: retention.** Choose how long `raw_responses` and server logs are kept, and write the number down. A stated period is what the regulator expects, and the exact figure matters less than having one.
+3. **Decision C: retention.** Choose how long `raw_responses` and server logs are kept, and write the number down. A stated period is what the regulator expects, and the exact figure matters less than having one. *Decided:* 12 months for `raw_responses`, 2 years for all other player data, 14 days for backups on the server. Server logs are open until the site goes public.
 
 ### Compliance step in each milestone
 
@@ -691,11 +694,10 @@ Footballers have sent objection requests (Art. 21) to sports data firms. Put a c
 
 - A suppressed player never appears in `/scout` and their detail endpoint returns 404.
 - A guard test over every API response asserts that `news` and `photo` fields never appear.
-- The retention job deletes `raw_responses` older than the limit and keeps newer ones.
+- The retention job deletes `raw_responses` older than 12 months and other player data older than 2 years, and keeps newer data and the list of suppressed players.
 
 ### What I could not verify
 
-- The FPL game's own terms page did not load, so what it says about API use is unchecked.
 - The legal articles I found are about UK GDPR. The points used here work the same under EU GDPR, but I did not check Irish Data Protection Commission guidance.
 - I do not know whether the Premier League's database-rights clause is enforced against personal projects that use this API. Treat it as a risk to keep small, not as permission.
 
