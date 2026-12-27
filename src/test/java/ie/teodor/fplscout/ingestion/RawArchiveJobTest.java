@@ -13,6 +13,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,8 +33,8 @@ class RawArchiveJobTest {
 
     private final FakeFplClient client = new FakeFplClient();
     private final RawResponseRepository repository = mock();
-    private final RawArchiveJob job = new RawArchiveJob(client, new RawBodySanitiser(), new SeasonResolver(),
-            repository, JsonMapper.builder().build(),
+    private final RawArchiveJob job = new RawArchiveJob(client, new RawBodySanitiser(),
+            new SuppressedPlayerFilter(mock()), new SeasonResolver(), repository, JsonMapper.builder().build(),
             Clock.fixed(Instant.parse("2026-11-12T09:00:00Z"), ZoneOffset.UTC));
 
     @BeforeEach
@@ -57,9 +58,10 @@ class RawArchiveJobTest {
     void failedFixturesDoNotStopBootstrap() {
         client.bodies.remove(FplEndpoint.FIXTURES);
 
-        job.run();
+        JobResult result = job.run();
 
         assertThat(stored()).extracting(RawResponseDocument::endpoint).containsExactly("bootstrap-static");
+        assertThat(result).isEqualTo(new JobResult(Map.of("copiesStored", 1), "not archived: fixtures"));
     }
 
     @Test

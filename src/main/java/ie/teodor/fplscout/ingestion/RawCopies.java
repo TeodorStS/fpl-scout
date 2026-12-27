@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.slf4j.Logger;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Component;
 import ie.teodor.fplscout.domain.Season;
 import ie.teodor.fplscout.fplclient.FplEndpoint;
 import ie.teodor.fplscout.fplclient.dto.BootstrapDto;
+import ie.teodor.fplscout.fplclient.dto.EventDto;
 import ie.teodor.fplscout.fplclient.dto.FixtureDto;
 import ie.teodor.fplscout.persistence.RawResponseDocument;
 import ie.teodor.fplscout.persistence.RawResponseRepository;
@@ -41,18 +43,40 @@ public class RawCopies {
     }
 
     /**
-     * @param day      the UTC day of the bootstrap copy, such as "2026-12-23"
-     * @param fixtures empty when no copy belongs to this season, for example on its first day
+     * @param fetchedAt when bootstrap was fetched
+     * @param fixtures  empty when no copy belongs to this season, for example on its first day
      */
-    public record Newest(String day, Season season, BootstrapDto bootstrap, List<FixtureDto> fixtures) {
+    public record Newest(Instant fetchedAt, Season season, BootstrapDto bootstrap, List<FixtureDto> fixtures) {
     }
 
     /** Empty when there is no usable bootstrap-static copy. */
     public Optional<Newest> newest() {
-        return newestCopies(FplEndpoint.BOOTSTRAP).map(this::read).filter(Objects::nonNull).findFirst();
+        return newestCopies(FplEndpoint.BOOTSTRAP)
+                .map(copy -> read(copy, () -> newestCopies(FplEndpoint.FIXTURES)))
+                .filter(Objects::nonNull).findFirst();
     }
 
-    private Newest read(RawResponseDocument copy) {
+    /**
+     * The newest copies from before a gameweek's deadline, whether daily or taken for that deadline.
+     *
+     * @param after the previous deadline; older copies are about another gameweek
+     */
+    Optional<Newest> newestBefore(Season season, EventDto gameweek, Instant after) {
+        return copiesBetween(FplEndpoint.BOOTSTRAP, gameweek, after)
+                .map(copy -> read(copy, () -> copiesBetween(FplEndpoint.FIXTURES, gameweek, after)))
+                .filter(copy -> copy != null && copy.season().id().equals(season.id())
+                        && copy.bootstrap().events().stream()
+                                .anyMatch(event -> event.id() == gameweek.id() && event.isNext()))
+                .findFirst();
+    }
+
+    private Stream<RawResponseDocument> copiesBetween(FplEndpoint endpoint, EventDto gameweek, Instant after) {
+        return rawResponses.findByEndpointInAndFetchedAtBetweenOrderByFetchedAtDesc(
+                List.of(endpoint.id(), DeadlineCapture.copyName(gameweek.id(), endpoint)), after,
+                gameweek.deadlineTime()).stream();
+    }
+
+    private Newest read(RawResponseDocument copy, Supplier<Stream<RawResponseDocument>> fixtureCopies) {
         BootstrapDto bootstrap;
         Season season;
         try {
@@ -62,11 +86,11 @@ public class RawCopies {
             logUnreadable(copy, e);
             return null;
         }
-        return new Newest(copy.fetchedOn(), season, bootstrap, newestFixtures(season));
+        return new Newest(copy.fetchedAt(), season, bootstrap, firstFixtures(season, fixtureCopies.get()));
     }
 
-    private List<FixtureDto> newestFixtures(Season season) {
-        return newestCopies(FplEndpoint.FIXTURES)
+    private List<FixtureDto> firstFixtures(Season season, Stream<RawResponseDocument> copies) {
+        return copies
                 .map(this::readFixtures)
                 .filter(fixtures -> belongTo(season, fixtures))
                 .findFirst()
@@ -87,7 +111,7 @@ public class RawCopies {
      * day's bootstrap, which FPL may have switched to the new season first. So the content decides:
      * gameweek 1 kicks off within a week of that season's gameweek 1 deadline.
      */
-    private static boolean belongTo(Season season, List<FixtureDto> fixtures) {
+    static boolean belongTo(Season season, List<FixtureDto> fixtures) {
         Instant deadline = season.gw1Deadline();
         return fixtures.stream()
                 .filter(fixture -> Integer.valueOf(1).equals(fixture.gameweek()) && fixture.kickoffTime() != null)

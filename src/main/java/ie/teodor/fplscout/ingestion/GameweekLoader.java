@@ -33,15 +33,17 @@ public class GameweekLoader {
 
     private final FplClient client;
     private final RawBodySanitiser sanitiser;
+    private final SuppressedPlayerFilter filter;
     private final RawResponseRepository rawResponses;
     private final MatchStatMapper mapper;
     private final JsonMapper jsonMapper;
     private final Clock clock;
 
-    public GameweekLoader(FplClient client, RawBodySanitiser sanitiser, RawResponseRepository rawResponses,
-            MatchStatMapper mapper, JsonMapper jsonMapper, Clock clock) {
+    public GameweekLoader(FplClient client, RawBodySanitiser sanitiser, SuppressedPlayerFilter filter,
+            RawResponseRepository rawResponses, MatchStatMapper mapper, JsonMapper jsonMapper, Clock clock) {
         this.client = client;
         this.sanitiser = sanitiser;
+        this.filter = filter;
         this.rawResponses = rawResponses;
         this.mapper = mapper;
         this.jsonMapper = jsonMapper;
@@ -106,7 +108,8 @@ public class GameweekLoader {
         Optional<RawResponseDocument> stored = rawResponses.findByEndpointAndFetchedOn(endpoint,
                 now.atZone(ZoneOffset.UTC).toLocalDate().toString());
         byte[] body = stored.map(RawResponseDocument::body).orElseGet(() -> {
-            byte[] fetched = sanitiser.sanitise(client.fetchRawGameweekLive(gameweek));
+            byte[] fetched = filter.apply(sanitiser.sanitise(client.fetchRawGameweekLive(gameweek)),
+                    state.season.id());
             rawResponses.insert(RawResponseDocument.of(endpoint, state.season.id(), gameweek, now, fetched));
             return fetched;
         });

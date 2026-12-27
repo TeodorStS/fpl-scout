@@ -133,6 +133,7 @@ FPL_CONTACT_EMAIL=<contact-email>
     environment:
       MONGODB_URI: ${MONGODB_URI:?set it in .env}
       FPL_CONTACT_EMAIL: ${FPL_CONTACT_EMAIL:?set it in .env}
+      FPLSCOUT_ALERT_URL: ${FPLSCOUT_ALERT_URL:-}  # from milestone 4 on
       FPLSCOUT_ARCHIVE_ENABLED: "true"
 ```
 

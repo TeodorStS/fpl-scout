@@ -38,6 +38,8 @@ public class ReferenceStore {
 
     public void save(ReferenceData data) {
         mongo.save(SeasonDocument.of(data.season()));
+        upsert(GameweekDocument.class, data.gameweeks().stream().map(GameweekDocument::of).toList(),
+                gameweek -> where("season").is(gameweek.season()).and("number").is(gameweek.number()));
         upsert(TeamDocument.class, data.teams().stream().map(TeamDocument::of).toList(),
                 team -> where("season").is(team.season()).and("code").is(team.code()));
         upsert(PlayerDocument.class, data.players().stream().map(PlayerDocument::of).toList(),

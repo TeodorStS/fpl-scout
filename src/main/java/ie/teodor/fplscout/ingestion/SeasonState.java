@@ -1,5 +1,6 @@
 package ie.teodor.fplscout.ingestion;
 
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,11 +18,12 @@ import ie.teodor.fplscout.fplclient.dto.TeamDto;
 /** What the newest raw copies say, arranged for the questions the match stats need answered. */
 class SeasonState {
 
+    /** The UTC day of the bootstrap copy, such as "2026-12-23". */
     final String day;
     final Season season;
     /** Everyone in the game except suppressed players. */
     final List<ElementDto> players;
-    /** The FPL ids of everyone in the game, suppressed players included. */
+    /** The FPL ids of everyone in the copy. */
     final Set<Integer> playerIds;
     /** By this season's FPL id. */
     final Map<Integer, FixtureDto> fixtures;
@@ -33,18 +35,19 @@ class SeasonState {
     private final Map<Integer, Integer> teamCodes;
     private final Set<Integer> clubsWithSuppressedPlayers;
 
-    SeasonState(RawCopies.Newest newest, Set<Integer> suppressed) {
-        day = newest.day();
+    /**
+     * @param suppressed      codes of suppressed players
+     * @param incompleteClubs codes of the clubs they play for this season
+     */
+    SeasonState(RawCopies.Newest newest, Set<Integer> suppressed, Set<Integer> incompleteClubs) {
+        day = newest.fetchedAt().atZone(ZoneOffset.UTC).toLocalDate().toString();
         season = newest.season();
         players = newest.bootstrap().elements().stream()
                 .filter(player -> !suppressed.contains(player.code())).toList();
         playerIds = newest.bootstrap().elements().stream().map(ElementDto::id).collect(Collectors.toSet());
         fixtures = newest.fixtures().stream().collect(Collectors.toMap(FixtureDto::id, Function.identity()));
         teamCodes = newest.bootstrap().teams().stream().collect(Collectors.toMap(TeamDto::id, TeamDto::code));
-        clubsWithSuppressedPlayers = newest.bootstrap().elements().stream()
-                .filter(player -> suppressed.contains(player.code()))
-                .map(player -> teamCode(player.team()))
-                .collect(Collectors.toSet());
+        clubsWithSuppressedPlayers = incompleteClubs;
 
         // The two copies can be from different moments, so the fixtures have to agree with the gameweek.
         for (EventDto event : newest.bootstrap().events()) {

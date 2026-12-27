@@ -28,10 +28,10 @@ class MatchStatMapperTest {
 
     private final JsonMapper json = JsonMapper.builder().build();
     private final MatchStatMapper mapper = new MatchStatMapper();
-    private final SeasonState state = new SeasonState(new RawCopies.Newest("2026-11-12",
+    private final SeasonState state = new SeasonState(new RawCopies.Newest(Instant.parse("2026-11-12T09:00:00Z"),
             new Season("2026-27", Instant.parse("2026-08-21T17:30:00Z"), Season.Status.ACTIVE),
             json.readValue(savedResponse("bootstrap-static.json"), BootstrapDto.class),
-            json.readValue(savedResponse("fixtures.json"), new TypeReference<List<FixtureDto>>() { })), Set.of());
+            json.readValue(savedResponse("fixtures.json"), new TypeReference<List<FixtureDto>>() { })), Set.of(), Set.of());
 
     @Test
     void mapsAnElementSummaryRow() {

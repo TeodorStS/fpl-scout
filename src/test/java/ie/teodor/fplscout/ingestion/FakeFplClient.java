@@ -25,8 +25,12 @@ class FakeFplClient implements FplClient {
     final List<Integer> summaryCalls = new ArrayList<>();
     final List<Integer> liveCalls = new ArrayList<>();
 
+    /** Runs with every call, for example to let time pass. */
+    Runnable onCall = () -> { };
+
     @Override
     public byte[] fetchRaw(FplEndpoint endpoint) {
+        onCall.run();
         calls.add(endpoint);
         byte[] body = bodies.get(endpoint);
         if (body == null) {

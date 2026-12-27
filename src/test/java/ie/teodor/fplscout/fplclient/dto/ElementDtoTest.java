@@ -29,7 +29,7 @@ class ElementDtoTest {
     void ignoresUnknownFields(){
 
         String json = """
-        {"id":1,"code":100,"team":1,"element_type":3,"now_cost":50,"total_points":0,"brand_new_field":"surprise"}
+        {"id":1,"code":100,"team":1,"element_type":3,"now_cost":50,"total_points":0,"transfers_in_event":0,"transfers_out_event":0,"cost_change_event":0,"brand_new_field":"surprise"}
         """;
 
         JsonMapper strict = JsonMapper.builder().enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
@@ -41,7 +41,7 @@ class ElementDtoTest {
     @Test
     void keepsNullChanceOfPlayingAsNull() {
         String json = """
-        {"id":1,"code":100,"team":1,"element_type":3,"now_cost":50,"total_points":0,"chance_of_playing_next_round":null}
+        {"id":1,"code":100,"team":1,"element_type":3,"now_cost":50,"total_points":0,"transfers_in_event":0,"transfers_out_event":0,"cost_change_event":0,"chance_of_playing_next_round":null}
         """;
 
         JsonMapper mapper = JsonMapper.builder().build();

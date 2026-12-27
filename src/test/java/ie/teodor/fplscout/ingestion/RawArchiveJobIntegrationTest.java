@@ -34,6 +34,8 @@ class RawArchiveJobIntegrationTest {
     @Autowired
     RawBodySanitiser sanitiser;
     @Autowired
+    SuppressedPlayerFilter filter;
+    @Autowired
     SeasonResolver seasonResolver;
     @Autowired
     JsonMapper mapper;
@@ -107,6 +109,6 @@ class RawArchiveJobIntegrationTest {
 
     private void runAt(String instant) {
         Clock clock = Clock.fixed(Instant.parse(instant), ZoneOffset.UTC);
-        new RawArchiveJob(client, sanitiser, seasonResolver, repository, mapper, clock).run();
+        new RawArchiveJob(client, sanitiser, filter, seasonResolver, repository, mapper, clock).run();
     }
 }

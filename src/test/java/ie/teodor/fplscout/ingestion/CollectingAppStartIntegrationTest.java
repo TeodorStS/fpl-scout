@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 
 import ie.teodor.fplscout.TestcontainersConfiguration;
 import ie.teodor.fplscout.persistence.RawResponseRepository;
@@ -26,11 +27,21 @@ class CollectingAppStartIntegrationTest {
     @Autowired
     DataCollector collector;
     @Autowired
+    DeadlineCapture capture;
+    @Autowired
+    ThreadPoolTaskScheduler scheduler;
+    @Autowired
     RawResponseRepository rawResponses;
 
     @Test
     void anFplFailureDoesNotStopTheApp() {
         assertThat(collector).isNotNull();
         assertThat(rawResponses.count()).isZero();
+    }
+
+    @Test
+    void theDeadlineCaptureHasAThreadOfItsOwn() {
+        assertThat(capture).isNotNull();
+        assertThat(scheduler.getScheduledThreadPoolExecutor().getCorePoolSize()).isEqualTo(2);
     }
 }

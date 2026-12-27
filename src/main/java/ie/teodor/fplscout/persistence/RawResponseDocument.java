@@ -14,6 +14,7 @@ import java.util.zip.GZIPOutputStream;
 
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.CompoundIndex;
+import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 /**
@@ -32,7 +33,7 @@ public record RawResponseDocument(
         String endpoint,
         String season,
         Integer gameweek,
-        Instant fetchedAt,
+        @Indexed Instant fetchedAt,
         String fetchedOn,
         String sha256,
         byte[] bodyGzip
@@ -43,6 +44,12 @@ public record RawResponseDocument(
         String fetchedOn = fetchedAt.atZone(ZoneOffset.UTC).toLocalDate().toString();
         return new RawResponseDocument(null, endpoint, season, gameweek, fetchedAt, fetchedOn,
                 sha256(sanitisedBody), gzip(sanitisedBody));
+    }
+
+    /** The same copy with a new body. */
+    public RawResponseDocument withBody(byte[] sanitisedBody) {
+        return new RawResponseDocument(id, endpoint, season, gameweek, fetchedAt, fetchedOn, sha256(sanitisedBody),
+                gzip(sanitisedBody));
     }
 
     /** The unzipped body. */

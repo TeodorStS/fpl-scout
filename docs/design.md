@@ -107,9 +107,12 @@ Every document carries `season` (for example "2026-27"), and players and teams a
 | `fixtures` | fixture | `season`, `fplId`, `gameweek` (null if postponed), `kickoff`, `homeTeamCode`, `awayTeamCode`, `homeDifficulty`, `awayDifficulty`, `finished`, scores | unique `{season, fplId}`; `{season, gameweek}` |
 | `player_match_stats` | player per **fixture** | `season`, `playerCode`, `fixtureId`, `gameweek`, `teamCode` (his club in that match), `opponentCode`, `wasHome`, `minutes`, `started`, `goals`, `assists`, `xG`, `xA`, `xGC`, `cleanSheet`, `defensiveContribution`, `bonus`, `totalPoints` | unique `{season, playerCode, fixtureId}`; `{season, gameweek}` |
 | `match_stats_progress` | season | `_id` ("2026-27"), `backfillGameweeks`, `backfillDone`, `loadedGameweeks`, `totalsCheckedOn` | `_id` |
-| `gameweek_snapshots` | player per gameweek | `season`, `gameweek`, `playerCode`, `capturedAt`, `deadline`, `priceTenths`, `ownershipPct`, `status`, `chanceOfPlaying`, `transfersInEvent`, `transfersOutEvent`, `costChangeEvent`, `schemaVersion` | unique `{season, gameweek, playerCode}`; `{season, gameweek, position, priceTenths}` |
+| `gameweeks` | gameweek | `season`, `number`, `deadline`, `finished`, `dataChecked` | unique `{season, number}` |
+| `gameweek_snapshots` | player per gameweek | `season`, `gameweek`, `playerCode`, `teamCode`, `position`, `capturedAt`, `deadline`, `source`, `priceTenths`, `ownershipPct`, `status`, `chanceThisGameweek`, `chanceNextGameweek`, `transfersInEvent`, `transfersOutEvent`, `costChangeEvent`, set-piece order, `fplProjectionNext`, `schemaVersion` | unique `{season, gameweek, playerCode}`; `{season, gameweek, position, priceTenths}` |
+| `fixture_snapshots` | gameweek | `season`, `gameweek`, `capturedAt`, `deadline`, `source`, `matches[]` (every unplayed match with its gameweek and kick-off) | unique `{season, gameweek}` |
 | `scout_runs` | gameweek per model version | `season`, `gameweek`, `modelVersion`, `generatedAt`, `horizon`, `picks[]` (score, components, reason) | unique `{season, gameweek, modelVersion}` |
-| `raw_responses` | API call | `endpoint`, `season`, `gameweek`, `fetchedAt`, `sha256`, `bodyGzip` | `{endpoint, fetchedAt}` |
+| `raw_responses` | API call | `endpoint`, `season`, `gameweek`, `fetchedAt`, `fetchedOn` (UTC day), `sha256`, `bodyGzip` | unique `{endpoint, fetchedOn}`; `{fetchedAt}` |
+| `suppressed_players` | player who objected | `_id` (the player's `code`), `seasons` (FPL id and club per season), `rawCopiesCleaned` | `_id` |
 | `ingestion_runs` | job run | `job`, `startedAt`, `finishedAt`, `status`, `counts`, `error` | `{job, startedAt}` |
 
 ### Why these shapes
@@ -122,12 +125,12 @@ Every document carries `season` (for example "2026-27"), and players and teams a
 
 ### Taking the weekly snapshot
 
-1. A daily job asks: is there a deadline in the next 24 hours with no snapshot yet? If so, schedule a capture about one hour before it.
-2. The capture fetches `bootstrap-static` and `fixtures`, stores the raw bodies, then upserts one `gameweek_snapshots` document per player.
+1. Every 5 minutes a job asks the database: is there a deadline in the next 60 minutes with no snapshot yet? If so, it captures now. Nothing is scheduled ahead, so a restart loses nothing, and a failure is tried again 5 minutes later.
+2. The capture fetches `bootstrap-static` and `fixtures`, stores the raw bodies as `deadline-{gw}-{endpoint}`, then writes one `gameweek_snapshots` document per player. The `fixture_snapshots` document is written last and marks the gameweek as complete. If every try fails, the snapshot is made afterwards from the newest daily copy fetched before the deadline.
 3. A second job runs after the gameweek and writes `player_match_stats` only once fixtures are `finished`, not merely `finished_provisional`, and the gameweek is `data_checked`. Bonus points are not final until then. In 2026/27 scores are finalised at 09:00 UK time the day after the last match.
-4. Both jobs upsert on the unique key, so a retry or a manual re-run changes nothing.
+4. A complete snapshot is never changed and match stats are upserted on their unique key, so a retry or a manual re-run changes nothing.
 
-A missed pre-deadline snapshot is the one thing you cannot repair, so log every run in `ingestion_runs` and alert yourself on failure.
+A missed pre-deadline snapshot is the one thing you cannot repair, so every run that does something is logged in `ingestion_runs`. The app reports to Healthchecks.io once a day and when a capture fails. If the app or the server is down, no report arrives and Healthchecks.io sends an email.
 
 ### Season rollover
 
@@ -654,7 +657,7 @@ These are the Premier League website terms, which I read in full. The FPL game h
 
 ### If a player or club objects
 
-Footballers have sent objection requests (Art. 21) to sports data firms. Put a contact email in the footer and answer within one month. Handling a request should take one line: add the player's `code` to `suppressed_players`, and the pipeline and API stop using them.
+Footballers have sent objection requests (Art. 21) to sports data firms. Put a contact email in the footer and answer within one month. Handling a request should take one line: add the player's `code` to `suppressed_players`. The pipeline and API stop using them, and they are removed from everything stored, the raw copies included.
 
 ### Compliance tests
 

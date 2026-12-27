@@ -38,6 +38,7 @@ import ie.teodor.fplscout.persistence.MatchStatStore;
 import ie.teodor.fplscout.persistence.RawResponseDocument;
 import ie.teodor.fplscout.persistence.RawResponseRepository;
 import ie.teodor.fplscout.persistence.SuppressedPlayerDocument;
+import ie.teodor.fplscout.persistence.SuppressedPlayerDocument.Known;
 import ie.teodor.fplscout.persistence.SuppressedPlayers;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -74,6 +75,8 @@ class MatchStatSyncIntegrationTest {
     MatchStatStore store;
     @Autowired
     RawBodySanitiser sanitiser;
+    @Autowired
+    SuppressedPlayerFilter filter;
     @Autowired
     JsonMapper json;
 
@@ -250,6 +253,17 @@ class MatchStatSyncIntegrationTest {
     }
 
     @Test
+    void totalsAreNotComparedBeforeTheFirstFinalGameweek() {
+        for (JsonNode event : bootstrap.get("events")) {
+            ((ObjectNode) event).put("finished", false).put("data_checked", false).put("is_current", false);
+        }
+
+        run("2026-11-13");
+
+        assertThat(client.summaryCalls).isEmpty();
+    }
+
+    @Test
     void totalsAreNotComparedWhileAGameweekIsInProgress() {
         ((ObjectNode) bootstrap.get("events").get(9)).put("is_current", false);
         ((ObjectNode) bootstrap.get("events").get(10)).put("is_current", true);
@@ -262,7 +276,7 @@ class MatchStatSyncIntegrationTest {
 
     @Test
     void aSuppressedPlayerIsNeverFetchedOrStoredAndHisClubsMatchesAreIncomplete() {
-        mongo.insert(new SuppressedPlayerDocument(CHERKI));
+        mongo.insert(new SuppressedPlayerDocument(CHERKI, Map.of("2026-27", new Known(399, 43)), true));
 
         run("2026-11-12");
 
@@ -285,7 +299,8 @@ class MatchStatSyncIntegrationTest {
     private void run(String day) {
         storeCopies(day);
         Clock clock = Clock.fixed(Instant.parse(day + "T10:00:00Z"), ZoneOffset.UTC);
-        GameweekLoader loader = new GameweekLoader(client, sanitiser, rawResponses, new MatchStatMapper(), json, clock);
+        GameweekLoader loader = new GameweekLoader(client, sanitiser, filter, rawResponses,
+                new MatchStatMapper(), json, clock);
         new MatchStatSync(rawCopies, suppressedPlayers, loader, new TeamMatchStatCalculator(), store).run();
     }
 
