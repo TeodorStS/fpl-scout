@@ -74,7 +74,7 @@ class ReferenceMapperTest {
     }
 
     private static BootstrapDto bootstrap(ElementDto... players) {
-        return new BootstrapDto(List.of(), List.of(ARSENAL), List.of(players));
+        return new BootstrapDto(List.of(), List.of(ARSENAL), List.of(players), null);
     }
 
     private static ElementDto player(int id, int team, int elementType) {

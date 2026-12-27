@@ -26,13 +26,15 @@ public class ReferenceSync {
     private final SuppressedPlayers suppressedPlayers;
     private final ReferenceStore store;
     private final ReferenceMapper referenceMapper;
+    private final ScoringRulesMapper rulesMapper;
 
     public ReferenceSync(RawCopies rawCopies, SuppressedPlayers suppressedPlayers, ReferenceStore store,
-            ReferenceMapper referenceMapper) {
+            ReferenceMapper referenceMapper, ScoringRulesMapper rulesMapper) {
         this.rawCopies = rawCopies;
         this.suppressedPlayers = suppressedPlayers;
         this.store = store;
         this.referenceMapper = referenceMapper;
+        this.rulesMapper = rulesMapper;
     }
 
     /** @throws ReferenceDataException if a row can't be mapped; nothing has been overwritten then */
@@ -57,6 +59,8 @@ public class ReferenceSync {
                 mapped.players().stream().filter(player -> !suppressed.contains(player.code())).toList(),
                 mapped.fixtures());
         store.save(data);
+        rulesMapper.map(newest.get().bootstrap().gameConfig())
+                .ifPresent(rules -> store.saveScoringRules(season.id(), rules));
         log.info("Reference data synced for {}: {} teams, {} players, {} fixtures", season.id(),
                 data.teams().size(), data.players().size(), data.fixtures().size());
         return JobResult.ok(Map.of("teams", data.teams().size(), "players", data.players().size(),

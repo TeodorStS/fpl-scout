@@ -15,6 +15,7 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.stereotype.Repository;
 
 import ie.teodor.fplscout.domain.ReferenceData;
+import ie.teodor.fplscout.domain.ScoringRules;
 
 /**
  * Writes reference data. Each document is found by its unique key and replaced, or inserted if it is
@@ -46,6 +47,10 @@ public class ReferenceStore {
                 player -> where("season").is(player.season()).and("code").is(player.code()));
         upsert(FixtureDocument.class, data.fixtures().stream().map(FixtureDocument::of).toList(),
                 fixture -> where("season").is(fixture.season()).and("fplId").is(fixture.fplId()));
+    }
+
+    public void saveScoringRules(String season, ScoringRules rules) {
+        mongo.save(new ScoringRulesDocument(season, rules));
     }
 
     /** One bulk request per collection instead of hundreds of single ones. */
