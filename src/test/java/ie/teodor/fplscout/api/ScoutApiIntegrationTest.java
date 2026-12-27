@@ -29,6 +29,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 import ie.teodor.fplscout.TestcontainersConfiguration;
+import ie.teodor.fplscout.domain.PlayerMatchStat;
 import ie.teodor.fplscout.persistence.GameweekDocument;
 import ie.teodor.fplscout.persistence.PlayerDocument;
 import ie.teodor.fplscout.persistence.ScoutRunStore;
@@ -71,7 +72,7 @@ class ScoutApiIntegrationTest {
 
     @BeforeEach
     void aFinalListIsStored() {
-        Stream.of("scout_runs", "players", "teams", "gameweeks", "suppressed_players")
+        Stream.of("scout_runs", "player_match_stats", "players", "teams", "gameweeks", "suppressed_players")
                 .forEach(name -> mongo.remove(new Query(), name));
         when(clock.instant()).thenReturn(DATA_AS_OF.plusSeconds(600));
         picks = new ArrayList<>(new ScoutModel(ModelParameters.DEFAULT).rank(VIEW));
@@ -244,9 +245,75 @@ class ScoutApiIntegrationTest {
     }
 
     @Test
+    void aPastListShowsTheRealPointsOnceAllMatchesArePlayed() {
+        String path = "/api/v1/scout/runs/20";
+        JsonNode before = get(path);
+        assertThat(before.get("complete").asBoolean()).isFalse();
+        assertThat(before.get("averagePoints").isNull()).isTrue();
+        assertThat(before.at("/picks/0/points").isNull()).isTrue();
+        // Four clubs have fewer than five goalkeepers.
+        assertThat(before.get("picks")).hasSizeBetween(16, 20);
+
+        // One match before the deadline and one too many after it: neither may count.
+        for (ScoredPlayer pick : picks) {
+            for (int match = 0; match <= 5; match++) {
+                mongo.insert(played(pick, match, match == 0 || match == 5 ? 50 : 3), "player_match_stats");
+            }
+        }
+
+        JsonNode after = get(path);
+        assertThat(after.get("complete").asBoolean()).isTrue();
+        assertThat(after.get("averagePoints").asDouble()).isEqualTo(12);
+        assertThat(after.at("/picks/0/rank").asInt()).isEqualTo(1);
+        assertThat(after.get("picks")).allSatisfy(pick -> {
+            assertThat(pick.get("points").asInt()).isEqualTo(12);
+            assertThat(pick.get("matchesPlayed").asInt()).isEqualTo(4);
+        });
+    }
+
+    @Test
+    void onlyFinalListsMadeInTimeAreInTheTrackRecord() throws Exception {
+        store.insertFinal(new ScoutRun(VIEW.season(), 21, Type.FINAL, "v2.1", 4, VIEW.asOf(), VIEW.asOf(), DATA_AS_OF,
+                List.copyOf(picks)), List.of());
+        store.replaceEarly(run(Type.EARLY, 22, picks));
+
+        JsonNode answer = get("/api/v1/scout/runs");
+
+        assertThat(answer.get("runs")).hasSize(1);
+        assertThat(answer.at("/runs/0/gameweek").asInt()).isEqualTo(20);
+        assertThat(answer.get("disclaimer").asString()).contains("Not affiliated");
+        for (int gameweek : new int[]{21, 22, 23}) {
+            assertThat(response("/api/v1/scout/runs/" + gameweek).getStatus()).isEqualTo(404);
+        }
+        assertThat(response("/api/v1/scout/runs/XYZZY").getStatus()).isEqualTo(400);
+        assertThat(response("/api/v1/scout/runs/XYZZY").getContentAsString().replace("/runs/XYZZY", ""))
+                .doesNotContain("XYZZY");
+    }
+
+    @Test
+    void aSuppressedPlayerIsNotInAPastList() {
+        int code = get("/api/v1/scout/runs/20").at("/picks/0/player/code").asInt();
+        mongo.insert(new SuppressedPlayerDocument(code));
+
+        assertThat(codes("/api/v1/scout/runs/20")).isNotEmpty().doesNotContain(code);
+    }
+
+    @Test
+    void theBacktestIsServedAsItWasStored() {
+        JsonNode result = get("/api/v1/backtest/summary").at("/results/0");
+
+        assertThat(result.get("testSeason").asString()).isEqualTo("2025-26");
+        assertThat(result.get("tunedOn")).hasSize(3);
+        assertThat(result.get("methods")).hasSize(25);
+        assertThat(result.at("/methods/0/modelAdvantage").isNull()).isTrue();
+        assertThat(result.at("/methods/1/modelAdvantage/low").isNumber()).isTrue();
+    }
+
+    @Test
     void noAnswerContainsNewsOrAPhoto() throws Exception {
         for (String path : List.of("/api/v1/scout?limit=50&includeDoubtful=true", "/api/v1/meta",
-                "/api/v1/players/" + picks.get(0).playerCode(), "/api/v1/players/1", "/api/v1/scout?limit=0")) {
+                "/api/v1/players/" + picks.get(0).playerCode(), "/api/v1/players/1", "/api/v1/scout?limit=0",
+                "/api/v1/scout/runs", "/api/v1/scout/runs/20", "/api/v1/backtest/summary")) {
             assertThat(response(path).getContentAsString()).as(path).isNotEmpty()
                     .doesNotContainIgnoringCase("news").doesNotContainIgnoringCase("photo");
         }
@@ -255,6 +322,13 @@ class ScoutApiIntegrationTest {
     private static ScoutRun run(Type type, int gameweek, List<ScoredPlayer> picks) {
         return new ScoutRun(VIEW.season(), gameweek, type, ModelParameters.DEFAULT.version(), 4, VIEW.asOf(), DATA_AS_OF, DATA_AS_OF,
                 List.copyOf(picks));
+    }
+
+    /** Number 0 is before the deadline. */
+    private static PlayerMatchStat played(ScoredPlayer player, int match, int points) {
+        return new PlayerMatchStat(VIEW.season(), player.playerCode(), match, 19 + match,
+                VIEW.asOf().plus(Duration.ofDays(7L * match - 1)), player.teamCode(), 99, true, 90, true, 0, 0, 0, 0, 0,
+                false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, points, null, null);
     }
 
     private List<Integer> codes(String path) {

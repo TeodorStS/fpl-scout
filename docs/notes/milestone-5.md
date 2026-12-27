@@ -21,7 +21,7 @@ MongoGameweekViews -> GameweekView (only what was known at the deadline)
 | `GameweekView` | The only way for the model to get data | The live app and the later backtest use the same model |
 | `InMemoryGameweekView` | Holds the data and drops everything from after the deadline | The rule sits in one place, so whoever loads the data can't break it |
 | `UpcomingMatch` | One coming match seen from one club | |
-| `ModelParameters` | Every number that is a choice, with a version | Milestone 7 tunes them. They are guesses until then |
+| `ModelParameters` | Every number that is a choice, with a version | Milestone 7 tunes them. They were guesses until then |
 | `Poisson` | Chances for counted things, such as goals | See below |
 | `TeamStrengthModel`, `TeamRatings` | An attack and a defence rating per club, 1.0 is average | A goal against a strong defence counts more |
 | `MinutesModel`, `MinutesEstimate` | Chance of starting, of reaching 60 minutes, and expected minutes | A great player on the bench scores nothing |
@@ -82,7 +82,7 @@ The goalkeepers in the first table include the fix for saves from milestone 6. T
 ## Known limits
 
 - All parameters are starting values.
-- Red cards, own goals, missed penalties and saved penalties are left out. Bonus is a simple rate until milestone 7.
+- Red cards, own goals, missed penalties and saved penalties are left out. Bonus is a simple rate. Milestone 7 tried a formula, which was no better.
 - A new manager, a new signing or a changed role shows up slowly.
-- Early in a season there is nothing to go on but averages. Last season's numbers come with the archive in milestone 7.
+- Early in a season there is nothing to go on but averages. Since milestone 7 last season's matches count too, as soon as they are stored.
 - `value` needs five starters of a similar price. Very expensive players, such as Haaland, have none, so their value is empty. In the score it then counts as average.

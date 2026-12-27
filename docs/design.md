@@ -7,7 +7,7 @@ Nov 11, 2026 · @Teodor
 The plan is buildable, but six things should change before you write code.
 
 1. **Your history premise is only half right.** `element-summary/{id}/` returns one row per match for the current season, so 2026/27 match stats can be backfilled today. From what I know of the payload, each row also carries the price (`value`) and ownership (`selected`) at that match; the [reference I opened](https://sportsapis.dev/fpl-api) only confirms `expected_goals`, `total_points`, `round` and `kickoff_time`, and a live response on 11 Nov 2026 confirmed value, selected and transfers\_balance are present. What you truly cannot get back: injury status, news, chance of playing, and the fixture list as it looked before each deadline. That is what the weekly snapshot is for.
-2. **You cannot backtest on ten gameweeks.** Past seasons appear in the API only as season totals. For a real backtest you need a per-gameweek archive of earlier seasons. The community one is [vaastav/Fantasy-Premier-League](https://github.com/vaastav/Fantasy-Premier-League) on GitHub (I have not opened it today; check which seasons have xG columns). Your own collected data then becomes the live forward test.
+2. **You cannot backtest on ten gameweeks.** Past seasons appear in the API only as season totals. For a real backtest you need a per-gameweek archive of earlier seasons. The community one is [vaastav/Fantasy-Premier-League](https://github.com/vaastav/Fantasy-Premier-League) on GitHub. It has full seasons from before 2026/27, with xG and starts since gameweek 16 of 2022/23. Your own collected data then becomes the live forward test.
 3. **"Outscore their price" is not a definition yet.** Points per £m always favours £4.5m players who simply play 90 minutes. Section 3 defines the target as points over the next N fixtures, and value as projected points minus what a typical player of that position and price scores.
 4. **A weighted sum is the wrong shape for minutes and fixtures.** A player with great xG and zero expected minutes scores zero. Minutes and fixtures are multipliers on a per-90 rate, not terms added to it. Section 3 is built that way.
 5. **MongoDB is the part of the stack interviewers will push on.** The data is relational (player, team, fixture, match). Your honest defence: raw API payloads and per-gameweek snapshot documents fit a document store, and the upstream schema changes every season. Know where it hurts: joins and cross-collection aggregation. Do not claim it was chosen for scale.
@@ -23,7 +23,7 @@ The plan is buildable, but six things should change before you write code.
 ### Open questions for you
 
 - Is the Hetzner assumption right? If the app only runs on your laptop, snapshot design changes.
-- Are you happy to use a community archive for past seasons, or must all data be self-collected?
+- Are you happy to use a community archive for past seasons, or must all data be self-collected? Answer: the archive is used for the backtest only, from a local folder. It is not in the repository, in MongoDB or on the server.
 - When must this be CV-ready? That decides whether the backtest (milestone 7) comes before the UI.
 - Is MongoDB fixed, or chosen because it seemed standard? The design below assumes fixed.
 
@@ -87,7 +87,7 @@ public interface ScoutModel {
 }
 ```
 
-`GameweekView` is the key design decision. `InMemoryGameweekView` holds the data and drops everything from after the deadline. The live site fills it from MongoDB (`MongoGameweekViews`), the backtest will fill it from the archive. The model cannot tell them apart, so the code you backtest is the code you ship.
+`GameweekView` is the key design decision. `InMemoryGameweekView` holds the data and drops everything from after the deadline. The live site fills it from MongoDB (`MongoGameweekViews`), the backtest fills it from the archive (`ArchiveGameweekView`). The model cannot tell them apart, so the code you backtest is the code you ship.
 
 ### Caching, in three layers
 
@@ -211,10 +211,10 @@ Use a walk-forward test: stand at gameweek t, see only what was knowable then, p
 
 ### Protocol
 
-1. Split by season. Tune on the older archive seasons, test once on the most recent complete one (2025/26). Your self-collected 2026/27 data is the live forward test.
+1. Split by season. Tune on the older archive seasons (2022/23 from gameweek 21, 2023/24 and 2024/25), test once on the most recent complete one (2025/26). Your self-collected 2026/27 data is the live forward test.
 2. For each gameweek t from 6 up to the last one with N fixtures still ahead: build a `GameweekView` as of t, run `ScoutModel.rank`, take the top K per position (K = 5).
 3. Outcome for each pick: actual FPL points in his next N fixtures.
-4. Run every baseline through the same loop, the same K and the same filters.
+4. Run every baseline through the same loop, the same K and the same filters. All of them, the model too, pick among the model's likely starters. That helps the baselines, because they need not guess who plays.
 5. Start at gameweek 6. Before that, per-90 rates are mostly noise, and that is a limit to state, not hide.
 
 ### Where leakage comes from
@@ -227,7 +227,7 @@ Use a walk-forward test: stand at gameweek t, see only what was knowable then, p
 - **Weights.** Tuned on the test season means the test is worthless.
 - **Archive columns.** The community archive's expected-points column comes from the live API's own projection field and has a known lookahead concern. Do not use it as a feature.
 
-The design defence is the `GameweekView` interface: the model can only ask for data through it. Milestone 7 adds a test that proves it.
+The design defence is the `GameweekView` interface: the model can only ask for data through it. The poison test in `BacktestTest` proves it.
 
 ### Baselines to beat
 
@@ -246,11 +246,17 @@ If v1 beats form but not points per game, that is a normal and reportable result
 - **Rank correlation (Spearman)** between score and realised points among likely starters, per gameweek, then averaged. It measures the whole ranking, not just the top 5.
 - **Hit rate:** share of picks that beat the median likely starter at that position and price band.
 - **Value delivered:** realised points minus the price-band median, the same definition of value used in the model.
-- **Uncertainty.** Four-fixture windows from consecutive gameweeks overlap, so they are not independent samples. Report a bootstrap interval resampled by gameweek, and never quote a single season as proof.
+- **Uncertainty.** Four-fixture windows from consecutive gameweeks overlap, so they are not independent samples. Report a bootstrap interval that resamples runs of four gameweeks, and never quote a single season as proof.
 
 ### Limits to state up front
 
-Rule changes make seasons unequal: defensive contribution points only exist from 2025/26, and the bonus system changed again for 2026/27. Either backtest with each season's own rules, or restrict tuning to seasons whose rules match.
+The archive has no injuries, so in the backtest everybody counts as fit, while the crowd baseline follows managers who read the news. It also has only the final fixture list, so a match that was moved is already on its new date.
+
+Rule changes make seasons unequal: defensive contribution points only exist from 2025/26, and the bonus system changed again for 2026/27. The backtest uses each season's own rules (`SeasonRules`), so the part for defensive contributions could not be tuned.
+
+### Result (27 December 2026, model v2.1)
+
+On 2025/26 the model's picks got 1.0 points more over four matches than form picks (95% range 0.5 to 1.6) and 2.6 more than random starters (1.7 to 3.6). Points per game (+0.2, range -0.8 to +1.1) and the crowd (0.0, range -0.6 to +0.6) were as good as the model. One match ahead its RMSE was 1.96 against 2.10 for the last-5 average. All tables are in `docs/notes/milestone-7.md`.
 
 Source for the archive lookahead note: [vaastav archive documentation index](https://docsearch.algolia.com/mcp/docs/repo/vaastav/fantasy-premier-league)
 
@@ -261,10 +267,11 @@ A small read-only REST API under `/api/v1`, where every response says which seas
 | Endpoint | Returns |
 | --- | --- |
 | `GET /api/v1/scout` | ranked picks for the current gameweek, filtered |
-| `GET /api/v1/scout/runs/{gameweek}` | milestone 7: a past run with realised points beside each pick (the track record) |
+| `GET /api/v1/scout/runs` | the final lists of this season that were made in time |
+| `GET /api/v1/scout/runs/{gameweek}` | one of them: its top 5 per position with the realised points beside each pick (the track record) |
 | `GET /api/v1/players/{code}` | one player from the current list, with the rank in the position |
 | `GET /api/v1/players/{code}/matches` | not built; section 12 allows derived numbers only, so decide in milestone 8 |
-| `GET /api/v1/backtest/summary` | milestone 7: stored backtest metrics per model version |
+| `GET /api/v1/backtest/summary` | the stored backtest results |
 | `GET /api/v1/meta` | season, gameweek of the current list, next deadline, age of the data, model version |
 
 ### Filters on `/scout`
@@ -350,7 +357,7 @@ Nine weekend milestones, ordered so data collection starts in weekend 1 and the 
 | 4 | **Pre-deadline snapshot and scheduler.** Deadline-driven capture, `ingestion_runs` log, failure alert. | a snapshot exists before each deadline with no manual step | Inject a fake `Clock`: the job fires once before a deadline, a second trigger is a no-op, and provisional fixtures are not ingested as final. |
 | 5 | **Projection, signals and normaliser.** Stages 1 to 5 of section 9 in pure Java, behind `GameweekView`. | each signal has unit tests with hand-worked numbers | A player with one 20-minute match and a huge xG ranks below a steady starter after shrinkage. Z-scores within a position average about zero. A signal with too little data returns empty, not zero. |
 | 6 | **Model, reasons, scout endpoint.** `ScoutModel`, `ReasonBuilder`, `scout_runs`, `GET /scout`. | curl returns ranked picks with reasons | MockMvc: `maxPrice=6.0` never returns a pricier player; `differential=true` respects the threshold; a bad `position` gives 400. Golden file: a fixed fake view produces a known ranking and the top driver appears in the reason. |
-| 7 | **Backtest harness.** `ArchiveGameweekView`, four baselines, metrics, stored summary. | one command prints model against baselines per position | Poison test: copy the data, corrupt everything after gameweek t, and assert scores at t are identical. A model that reads realised points directly must score near-perfect, which proves the harness measures what it claims. |
+| 7 | **Backtest harness.** `ArchiveGameweekView`, four baselines, metrics, tuning, stored summary, track record endpoints. | one command prints model against baselines per position | Poison test: copy the data, corrupt everything after gameweek t, and assert scores at t are identical. A model that reads realised points directly must score near-perfect, which proves the harness measures what it claims. |
 | 8 | **React UI.** Scout table, three filters, player detail, track-record page. All web interface code follows Google's Modern Web Guidance plugin (skill `modern-web-guidance`), checked before writing it. | usable on a phone | Component test: changing the price filter sends the right query and renders the reason and warnings. One end-to-end smoke test against a stubbed API. |
 | 9 | **Make it defensible.** README with architecture, backtest results, known limits, and a "what I would change" section. | a stranger can run it from the README | CI is the test: a clean clone builds and passes with only Docker installed. |
 
@@ -505,7 +512,7 @@ P(clean\ sheet) = e^{-\lambda_{against}} \qquad E[conceded\ penalty] = \sum_{k \
 - **Goals conceded** costs goalkeepers and defenders a point per two goals. Sum the Poisson probabilities directly, as in the formula; do not use lambda divided by 2, which overstates it. A player only answers for goals conceded while on the pitch, so lambda is first multiplied by the expected minutes over 90.
 - **Saves:** shrunk saves per 90, scaled by lambda against over the team's usual lambda against, then divided by 3. Slightly biased because of rounding down; simulation in stage 6 fixes it.
 - **Defensive contribution:** 2 points when a defender reaches 10 clearances, blocks, interceptions and tackles, or a midfielder or forward reaches 12 including recoveries. Model the count as Poisson with mean (shrunk actions per 90 times the minutes over 90 of a player who plays) and take the probability of reaching the threshold. Compare with the plain hit rate over recent matches and keep whichever calibrates better.
-- **Bonus:** no public expected-bonus metric exists, so fit your own on archive data. Per position, a least-squares fit of bonus points on goals, assists and clean sheet, then apply it to the expectations above. Three coefficients per position. Until milestone 7 has that data, bonus is a shrunk rate per 90 like the others.
+- **Bonus:** no public expected-bonus metric exists, so fit your own on archive data. Per position, a least-squares fit of bonus points on goals, assists and clean sheet, then apply it to the expectations above. Three coefficients per position. Milestone 7 tried it (`BonusWeights`): on seasons left out of the fit it was slightly worse than a shrunk rate per 90, so the rate stays.
 - **Cards:** shrunk yellow rate times minus 1. Ignore reds, own goals and penalty misses in v2.
 
 ### Stage 5: points assembly
@@ -524,7 +531,7 @@ For each fixture, draw team goals from Poisson(lambda), assign each goal to a sc
 ### Stage 7: calibration
 
 - On training seasons, bucket predictions (for example clean sheet probability in tenths) and compare with what happened.
-- If a position is biased, fit a per-position line `actual = a + b * predicted` and apply it. Do not fit anything fancier until you have several seasons.
+- If a position is biased, fit a per-position line `actual = a * chance of playing + b * predicted` and apply it. The first term is tied to playing so that nobody gets points on the bench. Do not fit anything fancier until you have several seasons.
 - Store a and b with the model version.
 
 ### Stage 8: scout score and breakout flags
@@ -539,7 +546,7 @@ The score stays as in section 3 (projection, value against price band, small mom
 | `FIXTURE_SWING` | his team's expected goals over the next 4 beat the previous 4 by a margin | fixtures turn before ownership does |
 | `LOW_OWNED` | ownership under the differential threshold | by definition |
 
-Flags do not change the score in v2. Backtest each one: does a flagged player beat an unflagged one with the same projection? Promote a flag into the score only if it does.
+Flags do not change the score in v2. Backtest each one: does a flagged player beat an unflagged one with the same projection? Promote a flag into the score only if it does. In 2025/26 none did: only `MINUTES_RISING` was clearly different from zero, and its players got fewer points than projected.
 
 ## 10. Data the database must hold
 
@@ -556,7 +563,7 @@ The algorithm needs three new collections and more fields in two existing ones. 
 | `team_match_stats` | new, derived | per team per fixture: goals for and against, xG for and against, home flag, kickoff | stage 1 | Yes, by summing player rows |
 | `team_ratings` | not stored, recomputed in milliseconds | season, gameweek, attack, defence, home advantage, league mean, model version | stages 1, 4, reason text | Yes, recomputed |
 | `predictions` | new, append-only | per player per fixture of every final list: chances of starting, playing and reaching 60 minutes, expected minutes, goals, assists, clean sheet probability, both clubs' expected goals, bonus, defensive contribution, expected points, model version, generated time. Unique `{season, gameweek, playerCode, fixtureId}` | calibration, track record | **No.** A prediction written after the match proves nothing |
-| `model_params` | in code until milestone 7 (`ModelParameters`) | per model version: decay rates, prior strengths, bonus coefficients, calibration a and b, which seasons they were tuned on | reproducibility | n/a |
+| `model_params` | not a collection: `ModelParameters` in the code | per model version: decay rates, prior strengths, bonus coefficients, calibration a and b, which seasons they were tuned on | reproducibility. In the code, Git shows when a value changed, and a value can't differ between the tests and the server | n/a |
 | `scoring_rules` | config per season | points per goal by position, clean sheet points, thresholds for defensive contribution, bonus rules version | stage 5 | n/a |
 
 ### Notes
@@ -573,7 +580,7 @@ The algorithm needs three new collections and more fields in two existing ones. 
 - **Milestone 1** is unchanged and more urgent: the daily raw archive is what makes `daily_status` and `fixture_snapshots` recoverable later.
 - **Milestone 3** stores the wider field list and derives `team_match_stats`.
 - **Milestone 5 becomes two weekends:** 5a team ratings and Poisson utilities; 5b minutes, shrinkage, shares and points assembly.
-- **Milestone 7** adds calibration tables and writes `predictions` for every backtest run.
+- **Milestone 7** adds calibration tables. The backtest writes its predictions to a local file and its summary to `src/main/resources/backtest`, so the server never runs it or stores its rows.
 
 ## 11. Tests for the algorithm
 

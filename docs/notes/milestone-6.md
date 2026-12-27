@@ -39,7 +39,7 @@ GET /api/v1/scout -> ScoutController -> ScoutService -> newest list in scout_run
 
 ## Ideas worth being able to explain
 
-**How is the score made?** 70% projected points, 25% value for the price, 5% transfers. Each is first compared with the likely starters in the same position, so a score of 0 is an average starter. The weights are guesses until milestone 7.
+**How is the score made?** 70% projected points, 25% value for the price, 5% transfers. Each is first compared with the likely starters in the same position, so a score of 0 is an average starter. The weights were guesses until milestone 7.
 
 **Why no AI for the reasons?** Rules always give the same sentence for the same numbers, cost nothing and can be tested. The two or three parts with the highest percentile are used, but only from 60 upwards, and only if the sentence is also true by itself. "Has easier matches" needs at least one easier match.
 
@@ -93,4 +93,4 @@ Making a list took 0.8 seconds, and an API answer about 0.03 seconds. A stored l
 
 - Forwards score lower than other positions at the top, because many of them have no value for the price.
 - The API has no limit on the number of calls. It must get one, or a cache, before it is public in milestone 8.
-- Results next to the lists come in milestone 7.
+- Results next to the lists came in milestone 7, see `milestone-7.md`.

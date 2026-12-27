@@ -15,9 +15,14 @@ import ie.teodor.fplscout.backtest.BacktestReport;
 import ie.teodor.fplscout.backtest.BacktestSummary;
 import ie.teodor.fplscout.backtest.SeasonTest;
 import ie.teodor.fplscout.backtest.Tuner;
+import ie.teodor.fplscout.domain.Season;
 import ie.teodor.fplscout.scoring.ModelParameters;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.databind.SerializationContext;
 import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.ValueSerializer;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.module.SimpleModule;
 
 /**
  * Tests or tunes the model on past seasons, without Spring and without a database.
@@ -56,7 +61,7 @@ public class BacktestMain {
 
     private static void test(ArchiveReader archive, String season) throws IOException {
         SeasonTest test = new SeasonTest(ModelParameters.DEFAULT, archive.read(season),
-                archive.read(before(season)));
+                archive.read(Season.before(season)));
         BacktestSummary summary = test.summary();
         System.out.println(BacktestReport.of(summary));
 
@@ -65,7 +70,9 @@ public class BacktestMain {
         Files.write(predictions, test.predictions());
         Path result = RESULTS.resolve(season + ".json");
         Files.createDirectories(RESULTS);
-        JsonMapper json = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
+        JsonMapper json = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT)
+                .addModule(new SimpleModule().addSerializer(double.class, new Rounded())
+                        .addSerializer(Double.class, new Rounded())).build();
         Files.writeString(result, json.writeValueAsString(summary) + "\n");
         System.out.println("Written to " + result + " and " + predictions);
     }
@@ -77,9 +84,12 @@ public class BacktestMain {
         System.out.println("Best settings: " + best);
     }
 
-    /** "2024-25" comes before "2025-26". */
-    private static String before(String season) {
-        int year = Integer.parseInt(season.substring(0, 4)) - 1;
-        return "%d-%02d".formatted(year, (year + 1) % 100);
+    /** More digits would suggest a precision that the test doesn't have. */
+    private static class Rounded extends ValueSerializer<Double> {
+
+        @Override
+        public void serialize(Double value, JsonGenerator json, SerializationContext context) {
+            json.writeNumber(Math.round(value * 1000) / 1000.0);
+        }
     }
 }

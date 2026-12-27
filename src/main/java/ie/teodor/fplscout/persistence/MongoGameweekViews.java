@@ -17,6 +17,7 @@ import ie.teodor.fplscout.domain.FixtureSnapshot;
 import ie.teodor.fplscout.domain.GameweekSnapshot;
 import ie.teodor.fplscout.domain.PlayerMatchStat;
 import ie.teodor.fplscout.domain.PlayerSnapshot;
+import ie.teodor.fplscout.domain.Season;
 import ie.teodor.fplscout.domain.TeamMatchStat;
 import ie.teodor.fplscout.scoring.GameweekView;
 import ie.teodor.fplscout.scoring.InMemoryGameweekView;
@@ -56,7 +57,9 @@ public class MongoGameweekViews {
             return Optional.empty();
         }
         Query earlier = query(where("season").is(fixtures.season()).and("gameweek").lt(fixtures.gameweek()));
-        Query playedBefore = query(where("season").is(fixtures.season()).and("kickoff").lt(fixtures.deadline()));
+        // Last season's matches too, because they are a start for the clubs and players of this one.
+        Query playedBefore = query(where("season").in(Season.before(fixtures.season()), fixtures.season())
+                .and("kickoff").lt(fixtures.deadline()));
         List<PlayerSnapshot> players = new ArrayList<>(snapshot.players());
         players.addAll(mongo.find(earlier, PlayerSnapshot.class, SnapshotStore.PLAYERS));
         return Optional.of(new InMemoryGameweekView(fixtures, rules.rules(), players,

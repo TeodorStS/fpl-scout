@@ -14,8 +14,8 @@ public record RunInfo(String season, int asOfGameweek, ScoutRun.Type type, boole
         int horizonFixtures, Instant deadline, Instant generatedAt, Instant dataAsOf, boolean stale, String source,
         String disclaimer) {
 
-    private static final String SOURCE = "Calculated by FPL Scout from public Fantasy Premier League data";
-    private static final String DISCLAIMER = "Not affiliated with the Premier League. Projections can be wrong.";
+    static final String SOURCE = "Calculated by FPL Scout from public Fantasy Premier League data";
+    static final String DISCLAIMER = "Not affiliated with the Premier League. Projections can be wrong.";
 
     static RunInfo of(ScoutRun run, boolean stale) {
         return new RunInfo(run.season(), run.gameweek(), run.type(), run.type() == ScoutRun.Type.FINAL && run.late(),

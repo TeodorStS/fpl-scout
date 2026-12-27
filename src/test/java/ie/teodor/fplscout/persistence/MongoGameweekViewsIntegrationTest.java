@@ -85,6 +85,17 @@ class MongoGameweekViewsIntegrationTest {
     }
 
     @Test
+    void lastSeasonsMatchesAreThereButNotOlderOnes() {
+        for (String season : List.of("2024-25", "2025-26")) {
+            mongo.insert(new TeamMatchStat(season, 3, 1, 38, DEADLINE.minus(Duration.ofDays(230)), 4, true, 1, 1, 1.2,
+                    0.9, true), MatchStatStore.TEAM_STATS);
+        }
+
+        assertThat(views.load(SEASON, 18).orElseThrow().teamMatches()).extracting(TeamMatchStat::season)
+                .containsExactlyInAnyOrder("2025-26", SEASON);
+    }
+
+    @Test
     void thereIsNoViewWithoutACompleteSnapshot() {
         assertThat(views.load(SEASON, 16)).isEmpty();
 

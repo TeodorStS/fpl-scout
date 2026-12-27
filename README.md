@@ -1,5 +1,76 @@
 # FPL Scout
 
-Finds the next great Fantasy Premier League pick. Java (Spring Boot), MongoDB, React.
+Ranks Fantasy Premier League players for the next four matches and says why, in one sentence each. It collects public FPL data every day, projects every player's points with its own model, and keeps a list from before each deadline so that the picks can be checked afterwards.
 
-Work in progress.
+Built with Java 17, Spring Boot and MongoDB. A React website comes next.
+
+## How good is it?
+
+Tested on 2025/26, a season the model had never seen. Real points per pick over the next four matches:
+
+| Method | Points per pick | 95% range of the model's lead |
+| --- | --- | --- |
+| **FPL Scout** | **14.99** | |
+| The most transferred-in players | 14.98 | -0.61 to 0.63 |
+| Best points per game | 14.84 | -0.76 to 1.11 |
+| Best form | 13.98 | 0.45 to 1.63 |
+| A random starter at a similar price | 12.41 | 1.68 to 3.55 |
+
+So it clearly beats form and random picks, and is level with points per game and the crowd. How this was measured, and its limits, are in [the backtest notes](docs/notes/milestone-7.md).
+
+## How it works
+
+```text
+FPL's public data -> raw copies -> players, matches and a snapshot before each deadline   (MongoDB)
+                                                        |
+        club strength -> minutes -> player rates -> projected points -> score and reason
+                                                        |
+                                             ranked lists -> read-only API
+```
+
+- **Club strength:** ratings from expected goals, in which old matches count less.
+- **Minutes:** the chance of starting, from recent matches and the player's status.
+- **Player rates:** chances, saves and more per 90 minutes, pulled towards the average while a player has few minutes.
+- **Score:** 70% projected points, 25% value for the price, 5% transfers, compared within the position.
+
+The model is plain Java without Spring or MongoDB. It can only read what was known before a deadline, and tests prove it.
+
+## The API
+
+| Address | Answer |
+| --- | --- |
+| `/api/v1/scout` | The ranked list, with filters for position, price and ownership |
+| `/api/v1/players/{code}` | One player |
+| `/api/v1/scout/runs` | Past lists |
+| `/api/v1/scout/runs/{gameweek}` | A past list with the points its picks really got |
+| `/api/v1/backtest/summary` | The full test results |
+| `/api/v1/meta` | Which list is shown and when the next deadline is |
+
+## Running it
+
+You need Java 17, and Docker for the tests. Commands are for PowerShell; on Linux and macOS use `sh mvnw` instead of `.\mvnw.cmd`.
+
+```powershell
+.\mvnw.cmd test              # all tests
+.\mvnw.cmd spring-boot:run   # the app on http://localhost:8080
+```
+
+The app reads its settings from environment variables:
+
+| Variable | Meaning |
+| --- | --- |
+| `MONGODB_URI` | Address of the database. Required |
+| `FPL_CONTACT_EMAIL` | Sent to FPL with every request. Without it nothing is fetched |
+| `FPLSCOUT_ARCHIVE_ENABLED` | `true` turns on collecting data. Off by default |
+| `FPLSCOUT_ALERT_URL` | A Healthchecks.io address for alerts. Optional |
+
+## Read more
+
+- [Design document](docs/design.md)
+- What was built and why, step by step: [1 raw data](docs/notes/milestone-1.md), [2 automation](docs/notes/milestone-2.md), [3 match stats](docs/notes/milestone-3.md), [4 snapshots](docs/notes/milestone-4.md), [5 the model](docs/notes/milestone-5.md), [6 lists and API](docs/notes/milestone-6.md), [7 the backtest](docs/notes/milestone-7.md)
+
+## Data and fairness
+
+The data comes from the public Fantasy Premier League API. Past seasons for the backtest come from [vaastav/Fantasy-Premier-League](https://github.com/vaastav/Fantasy-Premier-League) and are not part of this repository. Injury news and player photos are never stored, and the app has no cookies and no analytics.
+
+FPL Scout is free and non-commercial. It is not affiliated with the Premier League or Fantasy Premier League. Projections can be wrong.

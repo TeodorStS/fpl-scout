@@ -58,6 +58,14 @@ public class ScoutRunStore {
                 .with(Sort.by(Direction.DESC, "season", "gameweek", "type")).limit(1), ScoutRun.class, RUNS));
     }
 
+    /** The final lists of a season that were made in time, newest first. Without their picks, which are large. */
+    public List<ScoutRun> finalInTime(String season) {
+        Query finals = query(where("season").is(season).and("type").is(Type.FINAL))
+                .with(Sort.by(Direction.DESC, "gameweek"));
+        finals.fields().exclude("picks");
+        return mongo.find(finals, ScoutRun.class, RUNS).stream().filter(run -> !run.late()).toList();
+    }
+
     /**
      * Saves a final list with its predictions and drops the early one. The list is written last, so an
      * interrupted write is simply repeated.

@@ -3,6 +3,7 @@ package ie.teodor.fplscout.persistence;
 import static org.springframework.data.mongodb.core.query.Criteria.where;
 import static org.springframework.data.mongodb.core.query.Query.query;
 
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -12,6 +13,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.bson.Document;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.domain.Sort.Direction;
 import org.springframework.data.mongodb.core.BulkOperations;
 import org.springframework.data.mongodb.core.BulkOperations.BulkMode;
@@ -66,6 +68,12 @@ public class MatchStatStore {
     public List<PlayerMatchStat> playerStats(String season, int gameweek) {
         return mongo.find(query(where("season").is(season).and("gameweek").is(gameweek)),
                 PlayerMatchStat.class, PLAYER_STATS);
+    }
+
+    /** These players' matches of the season from this moment on, soonest first. */
+    public List<PlayerMatchStat> playerStatsAfter(String season, Set<Integer> codes, Instant moment) {
+        return mongo.find(query(where("season").is(season).and("playerCode").in(codes).and("kickoff").gt(moment))
+                .with(Sort.by("kickoff")), PlayerMatchStat.class, PLAYER_STATS);
     }
 
     /** The codes of players with at least one row in these gameweeks. */
