@@ -15,6 +15,7 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
 import ie.teodor.fplscout.fplclient.dto.BootstrapDto;
+import ie.teodor.fplscout.fplclient.dto.ElementSummaryDto;
 import ie.teodor.fplscout.fplclient.dto.FixtureDto;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
@@ -55,17 +56,35 @@ public class HttpFplClient implements FplClient {
 
     @Override
     public BootstrapDto fetchBootstrap() {
-        return parse(FplEndpoint.BOOTSTRAP, new TypeReference<>() { });
+        return parse(FplEndpoint.BOOTSTRAP.id(), new TypeReference<>() { });
     }
 
     @Override
     public List<FixtureDto> fetchFixtures() {
-        return parse(FplEndpoint.FIXTURES, new TypeReference<>() { });
+        return parse(FplEndpoint.FIXTURES.id(), new TypeReference<>() { });
     }
 
-    /** Synchronized so that two callers can never exceed the rate limit together. */
     @Override
-    public synchronized byte[] fetchRaw(FplEndpoint endpoint) {
+    public byte[] fetchRaw(FplEndpoint endpoint) {
+        return fetch(endpoint.id());
+    }
+
+    @Override
+    public ElementSummaryDto fetchElementSummary(int fplPlayerId) {
+        return parse("element-summary/" + fplPlayerId, new TypeReference<>() { });
+    }
+
+    @Override
+    public byte[] fetchRawGameweekLive(int gameweek) {
+        return fetch("event/" + gameweek + "/live");
+    }
+
+    /**
+     * Synchronized so that two callers can never exceed the rate limit together.
+     *
+     * @param path below the API base URL, without slashes at either end
+     */
+    private synchronized byte[] fetch(String path) {
         if (properties.contactEmail().isBlank()) {
             throw new FplClientException("Refusing to call FPL: set the FPL_CONTACT_EMAIL environment variable");
         }
@@ -74,29 +93,30 @@ public class HttpFplClient implements FplClient {
             waitForTurn();
             String problem;
             try {
-                Reply reply = call(endpoint);
+                Reply reply = call(path);
                 if (reply.status() == 200) {
                     return reply.body();
                 }
                 problem = "HTTP " + reply.status();
                 if (reply.status() != 429 && reply.status() < 500) {
-                    throw new FplClientException(endpoint.id() + " failed: " + problem);
+                    throw new FplClientException(path + " failed: " + problem);
                 }
             } catch (ResourceAccessException e) {
                 problem = "network error (" + e.getMostSpecificCause().getClass().getSimpleName() + ")";
             }
             if (attempt >= properties.maxAttempts()) {
-                throw new FplClientException(endpoint.id() + " failed after " + attempt + " attempts: " + problem);
+                throw new FplClientException(path + " failed after " + attempt + " attempts: " + problem);
             }
-            log.warn("{} attempt {} failed: {}. Retrying in {}", endpoint.id(), attempt, problem, backoff);
+            log.warn("{} attempt {} failed: {}. Retrying in {}", path, attempt, problem, backoff);
             sleep(backoff);
             backoff = backoff.multipliedBy(2);
         }
     }
 
-    private Reply call(FplEndpoint endpoint) {
+    private Reply call(String path) {
         return http.get()
-                .uri(endpoint.path())
+                // FPL redirects when the trailing slash is missing.
+                .uri("/" + path + "/")
                 .accept(MediaType.APPLICATION_JSON)
                 .header(HttpHeaders.USER_AGENT, "FPL-Scout/0.1 (personal non-commercial project; contact: "
                         + properties.contactEmail().strip() + ")")
@@ -104,13 +124,13 @@ public class HttpFplClient implements FplClient {
                         new Reply(response.getStatusCode().value(), response.getBody().readAllBytes()));
     }
 
-    private <T> T parse(FplEndpoint endpoint, TypeReference<T> type) {
-        byte[] body = fetchRaw(endpoint);
+    private <T> T parse(String path, TypeReference<T> type) {
+        byte[] body = fetch(path);
         try {
             return mapper.readValue(body, type);
         } catch (JacksonException e) {
             // Jackson messages can quote the body, so the cause is deliberately not attached.
-            throw new FplClientException(endpoint.id() + " could not be parsed: " + e.getClass().getSimpleName());
+            throw new FplClientException(path + " could not be parsed: " + e.getClass().getSimpleName());
         }
     }
 

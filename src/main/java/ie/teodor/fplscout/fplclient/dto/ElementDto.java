@@ -14,6 +14,7 @@ public record ElementDto(
         int team,
         int elementType,
         int nowCost,
+        int totalPoints,
         String status,
         Integer chanceOfPlayingNextRound,
         String selectedByPercent,

@@ -110,6 +110,24 @@ class HttpFplClientTest {
     }
 
     @Test
+    void readsOnePlayersMatches() {
+        body = savedResponse("element-summary-1.json");
+
+        assertThat(client(Duration.ZERO).fetchElementSummary(1).history()).hasSize(10);
+
+        assertThat(paths).containsExactly("/element-summary/1/");
+    }
+
+    @Test
+    void readsAGameweek() {
+        body = savedResponse("event-live-10.json");
+
+        assertThat(client(Duration.ZERO).fetchRawGameweekLive(10)).isEqualTo(body);
+
+        assertThat(paths).containsExactly("/event/10/live/");
+    }
+
+    @Test
     void saysWhoIsCalling() {
         client(Duration.ZERO).fetchBootstrap();
 

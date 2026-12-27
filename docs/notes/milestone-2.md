@@ -1,6 +1,6 @@
 # Milestone 2: reference data and season resolver
 
-Milestone 1 stores FPL's responses as they are. This milestone reads those stored copies and keeps four tidy collections up to date: `seasons`, `teams`, `players` and `fixtures`. It also makes the collector catch up after downtime, and makes GitHub run every test on each push.
+Milestone 1 stores FPL's responses as they are. This milestone reads those stored copies and keeps four tidy collections up to date: `seasons`, `teams`, `players` and `fixtures`. It also makes the collector catch up after downtime, and makes GitHub run every test on each pull request.
 
 ```text
 DataCollector -> RawArchiveJob    fetch what today is missing (milestone 1)
@@ -23,7 +23,7 @@ DataCollector -> RawArchiveJob    fetch what today is missing (milestone 1)
 | Class | What it does | Why |
 | --- | --- | --- |
 | `DataCollector` | Runs at start-up and hourly from 09:00 to 23:00 UTC: archive, then sync | See "Catching up" below. It replaces `RawArchiveScheduler` |
-| `ReferenceSync` | Picks the newest usable stored copies, maps them and saves the result | It reads the archive, so it costs FPL no extra calls |
+| `ReferenceSync` | Maps the newest usable stored copies and saves the result. Milestone 3 moved the search for those copies to `RawCopies` | It reads the archive, so it costs FPL no extra calls |
 | `SeasonResolver` | Now also gives the gameweek 1 deadline and a status: `UPCOMING`, `ACTIVE` or `FINISHED` | All of it comes from FPL's gameweeks, never from the clock |
 | `ReferenceMapper` | Turns DTOs into domain objects | The one place that knows position 1 means goalkeeper, and that a team id has to become a team code |
 | `ReferenceDataException` | Says which row was wrong, by id | Safe to log, because it never quotes FPL's text |
@@ -46,7 +46,7 @@ DataCollector -> RawArchiveJob    fetch what today is missing (milestone 1)
 
 **What if a stored copy can't be read?** The sync looks back through up to 14 days of copies and uses the newest one it can read.
 
-**How are the two files kept in step?** Fixtures don't say which season they belong to. The season and the team codes always come from bootstrap, and only fixtures from that same season are used. A fixtures copy stored without a season is accepted only if its gameweek 1 kicks off within a week of that season's gameweek 1 deadline.
+**How are the two files kept in step?** Fixtures don't say which season they belong to. The season and the team codes always come from bootstrap, and only fixtures from that same season are used. A fixtures copy is accepted only if its gameweek 1 kicks off within a week of that season's gameweek 1 deadline. Milestone 3 made this check apply to every copy, because in July FPL can switch bootstrap to the new season before it switches the fixtures.
 
 **What about players who leave?** They stay stored, because their past matches still matter.
 
@@ -74,7 +74,7 @@ One limit: the compressed raw copies still contain that player until they are de
 
 ## GitHub Actions
 
-`.github/workflows/ci.yml` runs all tests on Java 17 for every push and pull request, the Docker ones included. It can only read the code and uses no secrets. The two actions it uses are pinned to an exact commit, because a version tag can be moved to different code later.
+`.github/workflows/ci.yml` runs all tests on Java 17 for every pull request and every change to `main`, the Docker ones included. It can only read the code and uses no secrets. The two actions it uses are pinned to an exact commit, because a version tag can be moved to different code later.
 
 ## The tests
 

@@ -6,7 +6,6 @@ import static org.springframework.data.mongodb.core.query.Query.query;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 
 import org.springframework.data.mongodb.core.BulkOperations;
 import org.springframework.data.mongodb.core.BulkOperations.BulkMode;
@@ -30,15 +29,11 @@ public class ReferenceStore {
         this.mongo = mongo;
     }
 
-    /** Removes suppressed players from every season and returns their codes. */
-    public Set<Integer> deleteSuppressedPlayers() {
-        Set<Integer> codes = mongo.findAll(SuppressedPlayerDocument.class).stream()
-                .map(SuppressedPlayerDocument::code)
-                .collect(Collectors.toSet());
+    /** Removes these players from every season. */
+    public void deletePlayers(Set<Integer> codes) {
         if (!codes.isEmpty()) {
             mongo.remove(query(where("code").in(codes)), PlayerDocument.class);
         }
-        return codes;
     }
 
     public void save(ReferenceData data) {

@@ -25,11 +25,14 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.scheduling.support.CronExpression;
 
+import ie.teodor.fplscout.fplclient.FplClientException;
+
 @ExtendWith(OutputCaptureExtension.class)
 class DataCollectorTest {
 
     private final RawArchiveJob archive = mock();
     private final ReferenceSync referenceSync = mock();
+    private final MatchStatSync matchStatSync = mock();
 
     @Test
     void beforeNineItOnlySyncs() {
@@ -37,15 +40,17 @@ class DataCollectorTest {
 
         verify(archive, never()).run();
         verify(referenceSync).run();
+        verify(matchStatSync).run();
     }
 
     @Test
     void fromNineItArchivesAndThenSyncs() {
         collectorAt("2026-11-12T09:00:00Z").collect();
 
-        InOrder order = inOrder(archive, referenceSync);
+        InOrder order = inOrder(archive, referenceSync, matchStatSync);
         order.verify(archive).run();
         order.verify(referenceSync).run();
+        order.verify(matchStatSync).run();
     }
 
     @Test
@@ -69,6 +74,15 @@ class DataCollectorTest {
 
         assertThat(output).contains("player 7 has unknown team id 99", "IllegalStateException")
                 .doesNotContain("Knee");
+    }
+
+    @Test
+    void anFplFailureDuringMatchStatsIsLoggedWithItsReason(CapturedOutput output) {
+        doThrow(new FplClientException("event/17/live failed: HTTP 404")).when(matchStatSync).run();
+
+        assertThatCode(() -> collectorAt("2026-11-12T10:00:00Z").collect()).doesNotThrowAnyException();
+
+        assertThat(output).contains("Match stats failed: event/17/live failed: HTTP 404");
     }
 
     @Test
@@ -101,6 +115,7 @@ class DataCollectorTest {
     }
 
     private DataCollector collectorAt(String instant) {
-        return new DataCollector(archive, referenceSync, Clock.fixed(Instant.parse(instant), ZoneOffset.UTC));
+        return new DataCollector(archive, referenceSync, matchStatSync,
+                Clock.fixed(Instant.parse(instant), ZoneOffset.UTC));
     }
 }
