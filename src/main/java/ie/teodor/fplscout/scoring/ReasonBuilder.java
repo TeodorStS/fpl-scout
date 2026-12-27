@@ -75,8 +75,8 @@ class ReasonBuilder {
                     : format("has %d easier matches in the next %d", easierMatches(player), player.matches().size());
             case CLEAN_SHEETS -> format("has a %.0f%% chance of a clean sheet per match",
                     100 * components.get(Signals.CLEAN_SHEETS).value());
-            case GOOD_VALUE -> format("is projected %.1f points more than is usual for the price",
-                    components.get(Signals.VALUE).value());
+            case GOOD_VALUE -> format("is projected %.1f points more than is usual for the price over the next %d matches",
+                    components.get(Signals.VALUE).value(), player.matches().size());
             case PENALTY_TAKER -> "is first choice for penalties";
         };
     }

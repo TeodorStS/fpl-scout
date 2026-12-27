@@ -1,5 +1,6 @@
 package ie.teodor.fplscout.scoring;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -27,9 +28,22 @@ public class ScoutModel {
         return parameters.horizonMatches();
     }
 
-    /** Best first. Players with too little data to be projected are not in the list. */
+    public List<PlayerProjection> project(GameweekView view) {
+        return new PointsModel(parameters).project(view, parameters.horizonMatches());
+    }
+
+    /** One for every player and match, also for players with too little data for the list. */
+    public List<Prediction> predictions(List<PlayerProjection> players, Instant generatedAt) {
+        return players.stream().flatMap(player -> player.matches().stream()
+                .map(match -> Prediction.of(player, match, version(), generatedAt))).toList();
+    }
+
     public List<ScoredPlayer> rank(GameweekView view) {
-        List<PlayerProjection> players = new PointsModel(parameters).project(view, parameters.horizonMatches());
+        return rank(view, project(view));
+    }
+
+    /** Best first. Players with too little data are not in the list. */
+    public List<ScoredPlayer> rank(GameweekView view, List<PlayerProjection> players) {
         Signals signals = new Signals(parameters, view.rules(), players);
         Map<String, Map<Integer, Double>> scores = new LinkedHashMap<>();
         Map<String, Map<Integer, Double>> percentiles = new LinkedHashMap<>();

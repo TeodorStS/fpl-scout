@@ -53,6 +53,10 @@ public class PlayerRemoval {
         if (changedLists > 0) {
             counts.put("scoutListsChanged", changedLists);
         }
+        int predictions = scoutRuns.deletePredictions(codes);
+        if (predictions > 0) {
+            counts.put("predictionsDeleted", predictions);
+        }
         List<Integer> uncleaned = suppressedPlayers.all().stream()
                 .filter(player -> !player.rawCopiesCleaned()).map(SuppressedPlayerDocument::code).toList();
         if (!uncleaned.isEmpty()) {

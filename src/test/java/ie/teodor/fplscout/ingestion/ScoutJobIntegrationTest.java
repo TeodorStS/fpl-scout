@@ -3,6 +3,7 @@ package ie.teodor.fplscout.ingestion;
 import static ie.teodor.fplscout.TestData.savedResponse;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -11,13 +12,13 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.stream.Stream;
 
+import org.bson.Document;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
 
@@ -30,6 +31,7 @@ import ie.teodor.fplscout.persistence.ScoutRunStore;
 import ie.teodor.fplscout.persistence.SnapshotStore;
 import ie.teodor.fplscout.persistence.SuppressedPlayerDocument;
 import ie.teodor.fplscout.persistence.SuppressedPlayers;
+import ie.teodor.fplscout.scoring.Prediction;
 import ie.teodor.fplscout.scoring.ScoredPlayer;
 import ie.teodor.fplscout.scoring.ScoutRun;
 import ie.teodor.fplscout.scoring.ScoutRun.Type;
@@ -77,7 +79,7 @@ class ScoutJobIntegrationTest {
     @BeforeEach
     void twoMidfieldersHavePlayed() {
         Stream.of("raw_responses", "suppressed_players", "gameweeks", "players", "gameweek_snapshots",
-                "fixture_snapshots", "player_match_stats", "team_match_stats", "scoring_rules", "scout_runs")
+                "fixture_snapshots", "player_match_stats", "team_match_stats", "scoring_rules", "scout_runs", "predictions")
                 .forEach(name -> mongo.remove(new Query(), name));
         bootstrap = (ObjectNode) json.readTree(savedResponse("bootstrap-static.json"));
         deadline = Instant.parse(event(11).get("deadline_time").asString());
@@ -125,7 +127,36 @@ class ScoutJobIntegrationTest {
         assertThat(stored.generatedAt()).isEqualTo(inTime);
         assertThat(stored.late()).isFalse();
         assertThat(store.latest()).contains(stored);
-        assertThatThrownBy(() -> store.insertFinal(stored)).isInstanceOf(DuplicateKeyException.class);
+        assertThatThrownBy(() -> store.insertFinal(stored, List.of())).isInstanceOf(IllegalStateException.class);
+        assertThat(runs()).as("the early list is gone").hasSize(1);
+        assertThat(predictions()).as("still there after the refused one").isNotEmpty();
+    }
+
+    @Test
+    void aFinalListKeepsAPredictionForEveryPlayerAndMatch() {
+        jobAt(deadline.minus(Duration.ofDays(2))).earlyList();
+        assertThat(predictions()).isEmpty();
+
+        takeSnapshot(deadline.minus(Duration.ofMinutes(50)));
+        // Left over from a write that was interrupted.
+        mongo.insert(new Document("season", SEASON).append("gameweek", 11).append("playerCode", 1), "predictions");
+        Instant inTime = deadline.minus(Duration.ofMinutes(49));
+        jobAt(inTime).finalList();
+
+        // Five players, also those without enough matches for the list, with four matches each.
+        assertThat(predictions()).hasSize(20).allMatch(row -> row.gameweek() == 11
+                && row.generatedAt().equals(inTime) && row.modelVersion().equals("v2.0"));
+        ScoredPlayer saka = store.latest().orElseThrow().picks().stream()
+                .filter(pick -> pick.playerCode() == SAKA).findFirst().orElseThrow();
+        List<Prediction> rows = predictions().stream().filter(row -> row.playerCode() == SAKA).toList();
+        assertThat(rows.stream().mapToDouble(Prediction::points).sum())
+                .isCloseTo(saka.projectedPoints(), within(1e-9));
+        assertThat(rows).allSatisfy(row -> {
+            assertThat(row.starts()).isBetween(row.reaches60(), 1.0);
+            assertThat(row.minutes()).isPositive();
+            assertThat(row.goals()).isPositive();
+            assertThat(row.cleanSheet()).isBetween(0.0, 1.0);
+        });
     }
 
     @Test
@@ -171,7 +202,9 @@ class ScoutJobIntegrationTest {
         mongo.insert(new SuppressedPlayerDocument(SAKA));
 
         assertThat(jobAt(deadline.minus(Duration.ofMinutes(40))).finalList()).isEqualTo(JobResult.NOTHING_TO_DO);
-        assertThat(removal.run().counts()).containsEntry("scoutListsChanged", 1);
+        assertThat(removal.run().counts()).containsEntry("scoutListsChanged", 1)
+                .containsEntry("predictionsDeleted", 4);
+        assertThat(predictions()).noneMatch(row -> row.playerCode() == SAKA);
 
         assertThat(runs()).singleElement().satisfies(run ->
                 assertThat(run.picks()).extracting(ScoredPlayer::playerCode).containsExactly(CHERKI));
@@ -196,6 +229,10 @@ class ScoutJobIntegrationTest {
 
     private JsonNode event(int number) {
         return bootstrap.get("events").get(number - 1);
+    }
+
+    private List<Prediction> predictions() {
+        return mongo.findAll(Prediction.class, "predictions");
     }
 
     private List<ScoutRun> runs() {

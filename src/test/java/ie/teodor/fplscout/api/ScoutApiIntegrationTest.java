@@ -87,7 +87,7 @@ class ScoutApiIntegrationTest {
                 best.ownershipPct(), best.score(), best.projectedPoints(), best.components(),
                 new Reason(best.reason().summary(), best.reason().drivers(), List.of(Warning.INJURED)),
                 best.upcoming()));
-        store.insertFinal(run(Type.FINAL, VIEW.gameweek(), picks));
+        store.insertFinal(run(Type.FINAL, VIEW.gameweek(), picks), List.of());
     }
 
     @Test

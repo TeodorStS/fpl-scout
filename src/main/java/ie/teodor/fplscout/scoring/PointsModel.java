@@ -76,7 +76,9 @@ public class PointsModel {
             double points = points(rules, member.player.position(), time, member.rates, goals, assists,
                     opponentGoals, opponentGoals / usualOpponentGoals);
             member.matches.add(new MatchProjection(match, difficulty, teamGoals, opponentGoals, fixture,
-                    Poisson.exactly(0, opponentGoals), time, goals, assists, points));
+                    Poisson.exactly(0, opponentGoals), time, goals, assists,
+                    defensivePoints(rules, member.player.position(), time, member.rates),
+                    bonusPoints(time, member.rates), points));
         }
     }
 
@@ -93,14 +95,20 @@ public class PointsModel {
         double conceded = rules.goalsConceded().get(position) * time.plays()
                 * Poisson.expectedPairs(opponentGoals * onPitch);
         double saves = rules.save() * rates.saves() * nineties * pressure / SAVES_PER_POINT;
-        double defending = 0;
-        Integer threshold = rules.defensiveThreshold().get(position);
-        if (threshold != null) {
-            defending = rules.defensiveContribution().get(position) * time.plays()
-                    * Poisson.atLeast(threshold, rates.defensiveActions() * onPitch);
-        }
         double cards = rules.yellowCard() * rates.yellowCards() * nineties;
-        return appearance + attack + cleanSheet + conceded + saves + defending + cards + rates.bonus() * nineties;
+        return appearance + attack + cleanSheet + conceded + saves
+                + defensivePoints(rules, position, time, rates) + cards + bonusPoints(time, rates);
+    }
+
+    private static double defensivePoints(ScoringRules rules, Position position, MinutesEstimate time,
+            PlayerRates rates) {
+        Integer threshold = rules.defensiveThreshold().get(position);
+        return threshold == null ? 0 : rules.defensiveContribution().get(position) * time.plays()
+                * Poisson.atLeast(threshold, rates.defensiveActions() * time.minutesWhenPlaying() / 90);
+    }
+
+    private static double bonusPoints(MinutesEstimate time, PlayerRates rates) {
+        return rates.bonus() * time.minutes() / 90;
     }
 
     private static double assistsPerGoal(GameweekView view) {

@@ -21,7 +21,7 @@ import ie.teodor.fplscout.persistence.SnapshotStore;
 import ie.teodor.fplscout.persistence.SuppressedPlayers;
 import ie.teodor.fplscout.scoring.GameweekView;
 import ie.teodor.fplscout.scoring.ModelParameters;
-import ie.teodor.fplscout.scoring.ScoredPlayer;
+import ie.teodor.fplscout.scoring.PlayerProjection;
 import ie.teodor.fplscout.scoring.ScoutModel;
 import ie.teodor.fplscout.scoring.ScoutRun;
 import ie.teodor.fplscout.scoring.ScoutRun.Type;
@@ -70,8 +70,9 @@ public class ScoutJob {
             return clock.instant().isAfter(snapshot.deadline().plus(REPORT_GAPS_FOR)) ? JobResult.NOTHING_TO_DO
                     : new JobResult(Map.of(), "no final list of gameweek " + snapshot.gameweek());
         }
-        ScoutRun run = run(view.get(), Type.FINAL, snapshot.capturedAt());
-        store.insertFinal(run);
+        List<PlayerProjection> players = project(view.get());
+        ScoutRun run = run(view.get(), players, Type.FINAL, snapshot.capturedAt());
+        store.insertFinal(run, model.predictions(players, run.generatedAt()));
         if (run.late()) {
             log.warn("The final list of gameweek {} was made after the deadline, so it does not count", run.gameweek());
         }
@@ -99,7 +100,7 @@ public class ScoutJob {
         if (view.isEmpty()) {
             return new JobResult(Map.of(), "no early list of gameweek " + next.get().id());
         }
-        ScoutRun run = run(view.get(), Type.EARLY, copies.get().fetchedAt());
+        ScoutRun run = run(view.get(), project(view.get()), Type.EARLY, copies.get().fetchedAt());
         if (run.saysTheSameAs(store.find(season, run.gameweek(), Type.EARLY).orElse(null))) {
             return JobResult.NOTHING_TO_DO;
         }
@@ -107,13 +108,16 @@ public class ScoutJob {
         return done(run);
     }
 
-    private ScoutRun run(GameweekView view, Type type, Instant dataAsOf) {
+    private List<PlayerProjection> project(GameweekView view) {
         // They are removed from the stored data too, but a list must be right even if that has just failed.
         Set<Integer> suppressed = suppressedPlayers.codes();
-        List<ScoredPlayer> picks = model.rank(view).stream()
-                .filter(player -> !suppressed.contains(player.playerCode())).toList();
+        return model.project(view).stream()
+                .filter(player -> !suppressed.contains(player.player().playerCode())).toList();
+    }
+
+    private ScoutRun run(GameweekView view, List<PlayerProjection> players, Type type, Instant dataAsOf) {
         return new ScoutRun(view.season(), view.gameweek(), type, model.version(), model.horizonMatches(),
-                view.asOf(), clock.instant(), dataAsOf, picks);
+                view.asOf(), clock.instant(), dataAsOf, model.rank(view, players));
     }
 
     private static JobResult done(ScoutRun run) {

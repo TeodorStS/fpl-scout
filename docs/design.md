@@ -15,7 +15,7 @@ The plan is buildable, but six things should change before you write code.
 
 ### Assumptions I made instead of asking
 
-- Default horizon is the next 4 fixtures, configurable from 3 to 6.
+- The horizon is always the next 4 fixtures.
 - The backend runs 24/7 on your Hetzner box, so scheduled jobs never miss a deadline.
 - Read-only public site: no accounts, no FPL login, no manager team import in v1.
 - Non-commercial, and you write ingestion and scoring yourself. This doc gives signatures and reasoning only.
@@ -49,7 +49,7 @@ ie.teodor.fplscout
 2. **FplClient** fetches `bootstrap-static`, `fixtures` and per-gameweek stats. Each raw body is gzipped into `raw_responses` before parsing, so a parser bug never loses data.
 3. **Mappers** turn DTOs into domain objects. Strings become numbers here (the API sends xG as a string such as "6.56"), and FPL ids become stable keys.
 4. **Repositories** upsert into Mongo. Every write is idempotent, so re-running a job is safe.
-5. **ScoutRunService** runs once per gameweek after the pre-deadline snapshot. It builds a `GameweekView`, calls `ScoutModel.rank`, and stores an immutable `scout_runs` document.
+5. **ScoutJob** builds a `GameweekView` and calls `ScoutModel.rank`. Right after the pre-deadline snapshot it stores a final list, which never changes, and before that a daily early list.
 6. **ScoutController** serves stored runs and filters in memory. A user request never calls the FPL API.
 7. **React (Vite)** calls only your backend. It has to: the FPL API sends no CORS header, so a browser on another domain cannot read it.
 
@@ -83,7 +83,7 @@ public interface Signal {
 
 public interface ScoutModel {
     String version();
-    List<ScoredPlayer> rank(GameweekView view, int horizonFixtures);
+    List<ScoredPlayer> rank(GameweekView view);
 }
 ```
 
@@ -317,11 +317,11 @@ Until there is a website, the API is reachable only from the server itself.
         "fixtureMultiplier": { "value": 1.12, "percentile": 71 }
       },
       "reason": {
-        "summary": "Is projected 5.1 points more than is usual for the price, gets better chances to score or assist than 91% of the midfielders who usually start and is expected to play 93% of the minutes.",
+        "summary": "Is projected 5.1 points more than is usual for the price over the next 4 matches, gets better chances to score or assist than 91% of the midfielders who usually start and is expected to play 93% of the minutes.",
         "drivers": ["GOOD_VALUE", "UNDERLYING_ATTACK", "MINUTES_SECURE"],
         "warnings": ["PRICE_ROSE"]
       },
-      "upcoming": [ { "gameweek": 12, "opponent": { "name": "Another FC", "shortName": "ABC" }, "home": true, "difficulty": "EASIER" } ]
+      "upcoming": [ { "gameweek": 11, "opponent": { "name": "Another FC", "shortName": "ABC" }, "home": true, "difficulty": "EASIER" } ]
     }
   ]
 }
@@ -555,7 +555,7 @@ The algorithm needs three new collections and more fields in two existing ones. 
 | `fixture_snapshots` | new, or a field on snapshots | the fixture list as known before each deadline (which gameweek each fixture sat in) | honest backtests of doubles and blanks | **No** |
 | `team_match_stats` | new, derived | per team per fixture: goals for and against, xG for and against, home flag, kickoff | stage 1 | Yes, by summing player rows |
 | `team_ratings` | not stored, recomputed in milliseconds | season, gameweek, attack, defence, home advantage, league mean, model version | stages 1, 4, reason text | Yes, recomputed |
-| `predictions` | new, append-only | per player per fixture per run: pStart, p60, expMinutes, expected goals, assists, clean sheet probability, bonus, defensive contribution, expected points, model version, generated time | calibration, track record | **No.** A prediction written after the match proves nothing |
+| `predictions` | new, append-only | per player per fixture of every final list: chances of starting, playing and reaching 60 minutes, expected minutes, goals, assists, clean sheet probability, both clubs' expected goals, bonus, defensive contribution, expected points, model version, generated time. Unique `{season, gameweek, playerCode, fixtureId}` | calibration, track record | **No.** A prediction written after the match proves nothing |
 | `model_params` | in code until milestone 7 (`ModelParameters`) | per model version: decay rates, prior strengths, bonus coefficients, calibration a and b, which seasons they were tuned on | reproducibility | n/a |
 | `scoring_rules` | config per season | points per goal by position, clean sheet points, thresholds for defensive contribution, bonus rules version | stage 5 | n/a |
 

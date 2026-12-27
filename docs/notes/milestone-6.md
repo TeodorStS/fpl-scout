@@ -21,6 +21,7 @@ GET /api/v1/scout -> ScoutController -> ScoutService -> newest list in scout_run
 | `Driver`, `Warning` | The fixed codes | A test can check them and the website can turn them into badges |
 | `Difficulty` | Easier, average or harder | From our own ratings, because FPL's are changed during the season |
 | `ScoutRun` | One stored list | Knows whether it was made too late |
+| `Prediction` | What a final list expected of one player in one match | See below |
 
 ### `ingestion`, `persistence` and `api`
 
@@ -43,6 +44,8 @@ GET /api/v1/scout -> ScoutController -> ScoutService -> newest list in scout_run
 **Why no AI for the reasons?** Rules always give the same sentence for the same numbers, cost nothing and can be tested. The two or three parts with the highest percentile are used, but only from 60 upwards, and only if the sentence is also true by itself. "Has easier matches" needs at least one easier match.
 
 **Why early and final lists?** During the week people want to see something, so there is an early list every day. Only the final one counts later, because it is saved before the deadline and never changed. If the backup route makes it after the deadline, it is marked `late` and does not count.
+
+**Why save a prediction for every single match?** The list only has the total over four matches. To check the model later, we need its parts: was the chance of starting right, or the goals, or the clean sheet? They can't be made again after the match, because nobody would believe them. So every final list also writes about 2,700 rows to `predictions`.
 
 **What if making the final list fails?** The snapshot is safe already. The list is a job of its own, tried again every 5 minutes until the deadline, with an alert in the last half hour.
 
@@ -77,9 +80,9 @@ On 27 December 2026, for gameweek 18:
 | Midfielders | Groß 2.02, Barnes 1.77, Gibbs-White 1.74 |
 | Forwards | Haaland 1.13, N.Jackson 1.00, Calvert-Lewin 0.98 |
 
-Groß's reason: "Is projected 4.6 points more than is usual for the price, is expected to play 92% of the minutes, gets better chances to score or assist than 91% of the midfielders who usually start and is first choice for penalties."
+Groß's reason: "Is projected 4.6 points more than is usual for the price over the next 4 matches, is expected to play 92% of the minutes, gets better chances to score or assist than 91% of the midfielders who usually start and is first choice for penalties."
 
-Making a list took 0.8 seconds, and an API answer about 0.03 seconds. A stored list has about 0.6 MB, so a season needs about 25 MB. In a container with the server's limit of 384 MB, the app used 260 MB after making a list and at most 353 MB while answering 1,200 requests, 8 at a time.
+Making a list took 0.8 seconds, and an API answer about 0.03 seconds. A stored list has about 0.6 MB, so a season needs about 25 MB, and the predictions need about twice that before MongoDB compresses them. In a container with the server's limit of 384 MB, the app used 260 MB after making a list and at most 353 MB while answering 1,200 requests, 8 at a time.
 
 ## Fixed from milestone 5
 
