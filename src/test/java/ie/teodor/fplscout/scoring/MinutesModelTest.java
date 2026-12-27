@@ -45,6 +45,7 @@ class MinutesModelTest {
 
         assertThat(model.availability(injured, NOW)).isZero();
         assertThat(model.availability(injured, NOW + 1)).isEqualTo(0.5);
+        assertThat(model.availability(injured, NOW - 3)).as("a moved match with its old number").isZero();
         assertThat(model.availability(injured, NOW + 3)).isEqualTo(0.875);
         assertThat(model.availability(doubtful, NOW)).isEqualTo(0.5);
         assertThat(model.availability(doubtful, NOW + 1)).isEqualTo(0.75);

@@ -66,7 +66,9 @@ public class MinutesModel {
         if (player.status().equals("u")) {
             return 0; // Has left the club or is not part of the squad, which time does not heal.
         }
-        return 1 - (1 - now) * Math.pow(parameters.doubtFade(), gameweek - view.gameweek());
+        // A match that was moved can still carry the number of an earlier gameweek.
+        int gameweeksAway = Math.max(0, gameweek - view.gameweek());
+        return 1 - (1 - now) * Math.pow(parameters.doubtFade(), gameweeksAway);
     }
 
     /** The matches that say something about the player's place in the team, newest first. */

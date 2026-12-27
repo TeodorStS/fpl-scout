@@ -29,7 +29,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Takes the snapshot in the last hour before a deadline. Every five minutes it asks the database whether
+ * Takes the snapshot in the last hour before a deadline and has the final list made from it. Every five minutes it asks the database whether
  * one is due, so a restart loses nothing and a failure is simply tried again. It has its own schedule,
  * because {@link DataCollector} can be busy for a quarter of an hour.
  */
@@ -49,6 +49,7 @@ public class DeadlineCapture {
     private final SeasonResolver seasonResolver;
     private final SnapshotBuilder builder;
     private final SnapshotStore store;
+    private final ScoutJob scoutJob;
     private final JobRunner jobs;
     private final AlertClient alerts;
     private final JsonMapper jsonMapper;
@@ -58,7 +59,8 @@ public class DeadlineCapture {
 
     public DeadlineCapture(FplClient client, RawBodySanitiser sanitiser, SuppressedPlayerFilter filter,
             RawResponseRepository rawResponses, SeasonResolver seasonResolver, SnapshotBuilder builder,
-            SnapshotStore store, JobRunner jobs, AlertClient alerts, JsonMapper jsonMapper, Clock clock) {
+            SnapshotStore store, ScoutJob scoutJob, JobRunner jobs, AlertClient alerts, JsonMapper jsonMapper,
+            Clock clock) {
         this.client = client;
         this.sanitiser = sanitiser;
         this.filter = filter;
@@ -66,6 +68,7 @@ public class DeadlineCapture {
         this.seasonResolver = seasonResolver;
         this.builder = builder;
         this.store = store;
+        this.scoutJob = scoutJob;
         this.jobs = jobs;
         this.alerts = alerts;
         this.jsonMapper = jsonMapper;
@@ -75,18 +78,23 @@ public class DeadlineCapture {
     @Scheduled(cron = "0 */5 * * * *", zone = "UTC")
     public void check() {
         Instant now = clock.instant();
-        Optional<GameweekDocument> due = store.nextDeadline(now, now.plus(SnapshotBuilder.CAPTURE_WINDOW))
-                .filter(gameweek -> !store.isComplete(gameweek.season(), gameweek.number()));
-        if (due.isEmpty()) {
+        Optional<GameweekDocument> next = store.nextDeadline(now, now.plus(SnapshotBuilder.CAPTURE_WINDOW));
+        if (next.isEmpty()) {
             return;
         }
-        if (jobs.run("Deadline capture", () -> capture(due.get()))) {
+        GameweekDocument gameweek = next.get();
+        boolean captured = store.isComplete(gameweek.season(), gameweek.number())
+                || jobs.run("Deadline capture", () -> capture(gameweek));
+        // Its own job, so that a failure is tried again although the snapshot is there.
+        boolean listed = captured && jobs.run("Final list", scoutJob::finalList);
+        if (listed) {
             if (alerted) {
                 alerts.ok();
                 alerted = false;
             }
-        } else if (!now.isBefore(due.get().deadline().minus(ALERT_WINDOW))) {
-            alerts.fail("The capture before the deadline is failing");
+        } else if (!now.isBefore(gameweek.deadline().minus(ALERT_WINDOW))) {
+            alerts.fail(captured ? "The final list before the deadline is failing"
+                    : "The capture before the deadline is failing");
             alerted = true;
         }
     }

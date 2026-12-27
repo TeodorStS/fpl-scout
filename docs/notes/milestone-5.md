@@ -61,7 +61,7 @@ On 27 December 2026 I loaded this season's matches up to gameweek 16 and that da
 
 | Position | Top five |
 | --- | --- |
-| Goalkeepers | Trafford 18.3, Tzolakis 17.2, Verbruggen 16.8, Raya 15.5, A.Becker 15.4 |
+| Goalkeepers | Trafford 17.9, Tzolakis 16.7, Verbruggen 16.4, Raya 15.2, A.Becker 15.0 |
 | Defenders | De Cuyper 18.8, Hill 18.4, Muharemović 18.3, Silva 18.3, Gabriel 17.3 |
 | Midfielders | Wirtz 20.9, Gibbs-White 20.6, Groß 20.3, Barnes 19.6, B.Fernandes 19.4 |
 | Forwards | Haaland 20.8, Calvert-Lewin 19.9, N.Jackson 19.8, Isak 18.3, Evanilson 18.1 |
@@ -77,7 +77,7 @@ I also predicted gameweeks 8 to 16 one at a time, each only from the matches bef
 | Midfielders | 2.11 | 2.23 | -0.07 |
 | Forwards | 2.32 | 2.48 | -0.06 |
 
-This is a first check and not the backtest. It used today's prices for the comparison groups, did not know about injuries, and most of the rows are players who hardly play. Milestone 7 does it properly.
+The goalkeepers in the first table include the fix for saves from milestone 6. This second table was made before it. This is a first check and not the backtest. It used today's prices for the comparison groups, did not know about injuries, and most of the rows are players who hardly play. Milestone 7 does it properly.
 
 ## Known limits
 
@@ -85,4 +85,4 @@ This is a first check and not the backtest. It used today's prices for the compa
 - Red cards, own goals, missed penalties and saved penalties are left out. Bonus is a simple rate until milestone 7.
 - A new manager, a new signing or a changed role shows up slowly.
 - Early in a season there is nothing to go on but averages. Last season's numbers come with the archive in milestone 7.
-- `value` needs five starters of a similar price. Very expensive players, such as Haaland, have none, so their value is empty. Milestone 6 must decide how the score treats that.
+- `value` needs five starters of a similar price. Very expensive players, such as Haaland, have none, so their value is empty. In the score it then counts as average.

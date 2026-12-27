@@ -13,6 +13,7 @@ import org.springframework.data.domain.Sort.Direction;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.index.Index;
 import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Repository;
 
@@ -64,6 +65,12 @@ public class SnapshotStore {
     public Set<Integer> completeGameweeks(String season) {
         return new HashSet<>(mongo.findDistinct(query(where("season").is(season)), "gameweek", FIXTURES,
                 Integer.class));
+    }
+
+    /** The fixture list of the last gameweek with a complete snapshot. */
+    public Optional<FixtureSnapshot> newest() {
+        return Optional.ofNullable(mongo.findOne(new Query().with(Sort.by(Direction.DESC, "season", "gameweek"))
+                .limit(1), FixtureSnapshot.class, FIXTURES));
     }
 
     /**

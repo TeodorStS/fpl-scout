@@ -8,8 +8,16 @@ import java.util.function.ToDoubleFunction;
 import ie.teodor.fplscout.domain.PlayerSnapshot;
 import ie.teodor.fplscout.domain.ScoringRules;
 
-/** The signals of one gameweek. The first three make the score in milestone 6, the others explain it. */
+/** The signals of one gameweek. The first three make the score, the others explain it. */
 public class Signals {
+
+    static final String PROJECTED_POINTS = "projectedPoints";
+    static final String VALUE = "value";
+    static final String MOMENTUM = "momentum";
+    static final String MINUTES_SECURITY = "minutesSecurity";
+    static final String ATTACK = "attackPer90";
+    static final String FIXTURES = "fixtureMultiplier";
+    static final String CLEAN_SHEETS = "cleanSheetProbability";
 
     /** Fewer players than this in a price band say nothing about what the money normally buys. */
     private static final int ENOUGH_IN_BAND = 5;
@@ -26,14 +34,14 @@ public class Signals {
 
     public List<Signal> all() {
         return List.of(
-                signal("projectedPoints", PlayerProjection::points),
+                signal(PROJECTED_POINTS, PlayerProjection::points),
                 value(),
                 momentum(),
-                signal("minutesSecurity", PlayerProjection::minutesShare),
-                signal("attackPer90", player -> rules.goal().get(player.player().position()) * player.rates().xG()
+                signal(MINUTES_SECURITY, PlayerProjection::minutesShare),
+                signal(ATTACK, player -> rules.goal().get(player.player().position()) * player.rates().xG()
                         + rules.assist() * player.rates().xA()),
-                matchSignal("fixtureMultiplier", MatchProjection::fixture),
-                matchSignal("cleanSheetProbability", MatchProjection::cleanSheet));
+                matchSignal(FIXTURES, MatchProjection::fixture),
+                matchSignal(CLEAN_SHEETS, MatchProjection::cleanSheet));
     }
 
     /** Whether the player belongs to the group that others are measured against. */
@@ -47,7 +55,7 @@ public class Signals {
 
     /** Projected points minus what a typical starter of the same position and price is projected to get. */
     private Signal value() {
-        return named("value", player -> {
+        return named(VALUE, player -> {
             double[] band = starters.stream()
                     .filter(other -> other.player().position() == player.player().position()
                             && Math.abs(other.player().priceTenths() - player.player().priceTenths())
@@ -64,7 +72,7 @@ public class Signals {
 
     /** Net transfers in, compared with how many managers own the player already. */
     private static Signal momentum() {
-        return named("momentum", player -> {
+        return named(MOMENTUM, player -> {
             PlayerSnapshot snapshot = player.player();
             // The added percent keeps a player whom nobody owns from getting an endless value.
             return OptionalDouble.of((snapshot.transfersInEvent() - snapshot.transfersOutEvent())

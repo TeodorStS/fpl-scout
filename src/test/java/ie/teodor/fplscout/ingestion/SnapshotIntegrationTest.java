@@ -9,6 +9,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -90,6 +91,7 @@ class SnapshotIntegrationTest {
 
     private final FakeFplClient client = new FakeFplClient();
     private final AlertClient alerts = mock();
+    private final ScoutJob scoutJob = mock();
     private final MovableClock clock = new MovableClock();
     private DeadlineCapture capture;
     private ObjectNode bootstrap;
@@ -105,10 +107,36 @@ class SnapshotIntegrationTest {
         fixtures = (ArrayNode) json.readTree(savedResponse("fixtures.json"));
         deadline = Instant.parse(gameweek11().get("deadline_time").asString());
         capture = new DeadlineCapture(client, sanitiser, filter, rawResponses, seasonResolver, builder, store,
-                new JobRunner(runs, clock), alerts, json, clock);
+                scoutJob, new JobRunner(runs, clock), alerts, json, clock);
+        when(scoutJob.finalList()).thenReturn(JobResult.NOTHING_TO_DO);
         serve();
         storeDailyCopies(deadline.minus(Duration.ofDays(1)));
         referenceSync.run();
+    }
+
+    @Test
+    void aFailedFinalListIsTriedAgainWithoutAnotherSnapshot() {
+        when(scoutJob.finalList()).thenThrow(new IllegalStateException()).thenThrow(new IllegalStateException())
+                .thenReturn(JobResult.ok(Map.of("players", 5)));
+
+        checkAt(Duration.ofMinutes(60));
+        verifyNoInteractions(alerts);
+        checkAt(Duration.ofMinutes(30));
+        verify(alerts).fail("The final list before the deadline is failing");
+        checkAt(Duration.ofMinutes(25));
+
+        verify(alerts).ok();
+        verify(scoutJob, times(3)).finalList();
+        assertThat(client.calls).hasSize(2);
+    }
+
+    @Test
+    void withoutASnapshotThereIsNoFinalList() {
+        client.bodies.clear();
+
+        checkAt(Duration.ofMinutes(60));
+
+        verifyNoInteractions(scoutJob);
     }
 
     @Test

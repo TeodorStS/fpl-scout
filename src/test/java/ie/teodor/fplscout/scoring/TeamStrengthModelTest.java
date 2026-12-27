@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 import org.junit.jupiter.api.Test;
@@ -91,6 +92,24 @@ class TeamStrengthModelTest {
     }
 
     @Test
+    void theUsualOpponentPlaysAsOftenAtHomeAsAway() {
+        TeamRatings ratings = new TeamRatings(1.4, 1.2, Map.of(), Map.of(1, 0.8));
+
+        // 1.4 x 0.8 = 1.12 when the club is at home and 1.344 when it is away.
+        assertThat(ratings.usualOpponentGoals(1)).isCloseTo(1.232, within(1e-9));
+    }
+
+    @Test
+    void aMatchIsEasierAgainstAWeakClubAndHarderAwayToAStrongOne() {
+        TeamRatings ratings = new TeamRatings(1.4, 1.2, Map.of(1, 0.7, 2, 1.4), Map.of(1, 1.3, 2, 0.7));
+
+        assertThat(ratings.difficulty(1, true, 0.4)).isEqualTo(Difficulty.EASIER);
+        assertThat(ratings.difficulty(3, true, 0.4)).isEqualTo(Difficulty.AVERAGE);
+        assertThat(ratings.difficulty(3, false, 0.4)).isEqualTo(Difficulty.AVERAGE);
+        assertThat(ratings.difficulty(2, false, 0.4)).isEqualTo(Difficulty.HARDER);
+    }
+
+    @Test
     void withoutMatchesEveryClubIsAverage() {
         TeamRatings ratings = model.fit(List.of(), DEADLINE);
 
@@ -120,7 +139,8 @@ class TeamStrengthModelTest {
         return new TeamStrengthModel(new ModelParameters("test", p.xgShare(), days, 0,
                 p.defaultTeamGoals(), p.defaultHomeFactor(), p.leaguePriorMatches(), p.startMatches(),
                 p.startDecay(), p.startPrior(), p.minutesPrior(), p.ratePriorNineties(), p.priceBandTenths(),
-                p.doubtFade(), p.ownGoalShare(), p.likelyStarter(), p.minimumMatches()));
+                p.doubtFade(), p.ownGoalShare(), p.likelyStarter(), p.minimumMatches(),
+                p.horizonMatches(), p.projectionWeight(), p.valueWeight(), p.momentumWeight(), p.clearDifference()));
     }
 
     private static void add(List<TeamMatchStat> matches, Instant kickoff, int home, int away, int homeGoals,

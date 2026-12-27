@@ -51,8 +51,10 @@ public class PointsModel {
             double assistsPerGoal, int team, List<Member> squad, UpcomingMatch match) {
         double teamGoals = ratings.expectedGoals(team, match.opponentCode(), match.home());
         double opponentGoals = ratings.expectedGoals(match.opponentCode(), team, !match.home());
-        double fixture = ratings.expectedGoals(0, match.opponentCode(), match.home()) / ratings.averageGoals();
-        double usualOpponentGoals = ratings.expectedGoals(0, team, false);
+        double fixture = ratings.expectedGoals(TeamRatings.AVERAGE, match.opponentCode(), match.home()) / ratings.averageGoals();
+        Difficulty difficulty =
+                ratings.difficulty(match.opponentCode(), match.home(), parameters.clearDifference());
+        double usualOpponentGoals = ratings.usualOpponentGoals(team);
 
         List<MinutesEstimate> minutes = squad.stream().map(member -> member.whenFit.times(
                 minutesModel.availability(member.player, match.gameweek()))).toList();
@@ -73,7 +75,7 @@ public class PointsModel {
             double assists = assistScale * member.rates.xA() * time.minutes() / 90;
             double points = points(rules, member.player.position(), time, member.rates, goals, assists,
                     opponentGoals, opponentGoals / usualOpponentGoals);
-            member.matches.add(new MatchProjection(match, teamGoals, opponentGoals, fixture,
+            member.matches.add(new MatchProjection(match, difficulty, teamGoals, opponentGoals, fixture,
                     Poisson.exactly(0, opponentGoals), time, goals, assists, points));
         }
     }
